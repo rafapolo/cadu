@@ -1,0 +1,102 @@
+// Worker do cadu: fonemiza (espeak-ng WASM) e gera áudio (onnxruntime-web) fora da thread principal.
+import * as ort from "./vendor/ort/ort.wasm.min.mjs";
+import createPiperPhonemize from "./vendor/piper/piper_phonemize_ptbr.mjs";
+
+const base = new URL("./", import.meta.url).href;
+// O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
+// suba esta versão, senão o navegador continua usando a cópia antiga.
+const CACHE = "cadu-v1";
+let cfg, sessao, wasmFon, dadosFon, atual = 0;
+
+const enviar = (msg, transfer) => postMessage(msg, transfer);
+
+async function baixar(url, rotulo) {
+  let cache = null;
+  try { cache = await caches.open(CACHE); const r = await cache.match(url); if (r) return await r.arrayBuffer(); } catch {}
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`);
+  const total = +r.headers.get("content-length") || 0, leitor = r.body.getReader(), partes = [];
+  let n = 0, ultimo = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    partes.push(value); n += value.length;
+    if (n - ultimo > 512 * 1024) { ultimo = n; enviar({ tipo: "progresso", rotulo, n, total }); }
+  }
+  const buf = new Uint8Array(n); let o = 0;
+  for (const p of partes) { buf.set(p, o); o += p.length; }
+  try { cache && await cache.put(url, new Response(buf)); } catch {}
+  return buf.buffer;
+}
+
+// Uma instância do fonemizador por lote de frases; o .wasm e o .data são baixados/compilados só uma vez.
+function fonemizar(frases) {
+  return new Promise((resolve, reject) => {
+    const saida = [];
+    createPiperPhonemize({
+      instantiateWasm: (imports, ok) => { WebAssembly.instantiate(wasmFon, imports).then(i => ok(i, wasmFon)); return {}; },
+      getPreloadedPackage: () => dadosFon,
+      print: linha => { saida.push(JSON.parse(linha).phonemes); if (saida.length === frases.length) resolve(saida); },
+      printErr: m => console.warn("[cadu] espeak:", m),
+    }).then(m => m.callMain(["-l", cfg.espeak.voice, "--input",
+      JSON.stringify(frases.map(text => ({ text }))), "--espeak_data", "/espeak-ng-data"]))
+      .catch(reject);
+  });
+}
+
+function paraIds(fonemas) {
+  const mapa = cfg.phoneme_id_map, ids = [...mapa["^"], ...mapa["_"]];
+  for (const p of fonemas) if (mapa[p]) ids.push(...mapa[p], ...mapa["_"]);
+  ids.push(...mapa["$"]);
+  return ids;
+}
+
+async function gerar(ids, escala) {
+  const out = await sessao.run({
+    input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+    input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
+    scales: new ort.Tensor("float32", Float32Array.of(cfg.inference.noise_scale, escala, cfg.inference.noise_w), [3]),
+  });
+  return out.output.data;
+}
+
+async function iniciar({ modelo }) {
+  const t0 = performance.now();
+  ort.env.wasm.wasmPaths = base + "vendor/ort/";
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  const [c, wasm, dados, onnx] = await Promise.all([
+    baixar(base + "models/cadu.json", "config"),
+    baixar(base + "vendor/piper/piper_phonemize.wasm", "fonemizador"),
+    baixar(base + "vendor/piper/piper_phonemize_ptbr.data", "dicionário"),
+    baixar(base + `models/cadu-${modelo}.onnx`, "modelo"),
+  ]);
+  cfg = JSON.parse(new TextDecoder().decode(c));
+  wasmFon = await WebAssembly.compile(wasm);
+  dadosFon = dados;
+  sessao = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  await gerar(paraIds((await fonemizar(["Oi."]))[0]), 1); // aquecimento
+  enviar({ tipo: "pronto", segundos: (performance.now() - t0) / 1000, sr: cfg.audio.sample_rate,
+    threads: ort.env.wasm.numThreads, modelo });
+}
+
+async function falar({ id, frases, velocidade }) {
+  atual = id;
+  const fonemas = await fonemizar(frases);
+  const escala = cfg.inference.length_scale / (velocidade || 1);
+  for (let i = 0; i < frases.length; i++) {
+    if (id !== atual) return;
+    const t = performance.now();
+    const pcm = await gerar(paraIds(fonemas[i]), escala);
+    if (id !== atual) return;
+    enviar({ tipo: "audio", id, i, pcm, segundos: (performance.now() - t) / 1000 }, [pcm.buffer]);
+  }
+  enviar({ tipo: "fim", id });
+}
+
+let fila = Promise.resolve();
+onmessage = ({ data }) => {
+  if (data.tipo === "parar") { atual = -1; return; }
+  if (data.tipo === "falar") atual = data.id; // cancela o anterior imediatamente
+  const tarefa = data.tipo === "iniciar" ? iniciar : falar;
+  fila = fila.then(() => tarefa(data)).catch(e => enviar({ tipo: "erro", id: data.id, mensagem: String(e?.message || e) }));
+};

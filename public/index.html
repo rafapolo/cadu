@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cadu · voz pt-BR</title>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1b1b1d; --mut:#6b6b73; --card:#fff; --line:#e3e3e0; --ac:#2563eb; --hl:#dbeafe; --ok:#15803d; --err:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121214; --fg:#ececec; --mut:#8d8d96; --card:#1c1c20; --line:#2c2c31; --ac:#60a5fa; --hl:#1e3a5f; --ok:#4ade80; --err:#f87171; } }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, sans-serif; margin:0; padding:24px 16px; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--mut); margin:0 0 18px; font-size:14px; }
+  textarea, #leitura { width:100%; min-height:140px; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:17px/1.6 system-ui, sans-serif; }
+  textarea { resize:vertical; }
+  #leitura { display:none; }
+  #leitura span { border-radius:4px; padding:1px 2px; transition:background .15s, color .15s; }
+  #leitura span.on { background:var(--hl); }
+  #leitura span.lido { color:var(--mut); }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  button, select { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); padding:7px 14px; border-radius:7px; cursor:pointer; }
+  button.pri { background:var(--ac); border-color:var(--ac); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  label { color:var(--mut); font-size:14px; display:flex; align-items:center; gap:6px; }
+  #st { color:var(--mut); font-size:13px; font-variant-numeric:tabular-nums; min-height:20px; }
+  #st.ok { color:var(--ok); } #st.err { color:var(--err); }
+  .nota { color:var(--mut); font-size:13px; margin-top:18px; }
+  code { font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>cadu · voz pt-BR no navegador</h1>
+  <p class="sub">Piper (voz cadu) rodando localmente num Web Worker. Lê em tempo real, frase por frase.</p>
+
+  <textarea id="texto">O Dr. Silva chegou às 14h30 na feira da praça. Entre barracas de discos antigos e pastéis fritos na hora, um senhor tocava choro no cavaquinho. Alguém perguntou quanto custava a mexerica, e a vendedora respondeu, rindo: pra você, R$ 3,50 o quilo!</textarea>
+  <div id="leitura"></div>
+  <div class="bar">
+    <button class="pri" id="ler" disabled>▶ Ler</button>
+    <button id="pausar" disabled>⏸ Pausar</button>
+    <button id="parar" disabled>■ Parar</button>
+    <button id="sortear">🎲 Outro texto</button>
+  </div>
+  <div class="bar">
+    <label>Modelo <select id="modelo"><option value="int8">int8 · 22 MB</option><option value="fp32">fp32 · 60 MB</option></select></label>
+    <label>Velocidade <input id="vel" type="range" min="0.7" max="1.5" step="0.05" value="1"> <span id="velv">1,00×</span></label>
+  </div>
+  <div id="st">carregando…</div>
+  <p class="nota">Uso: <code>import { falar } from "./cadu.js"; falar("Olá!")</code> · Modelo: <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR/cadu/medium" target="_blank">rhasspy/piper-voices · cadu</a> (dados CC0) · Fonemizador: espeak-ng (GPL-3).</p>
+</main>
+
+<script type="module">
+import { Cadu, normalizar, dividirFrases } from "./cadu.js";
+
+const TEXTOS = [
+  "O Dr. Silva chegou às 14h30 na feira da praça. Entre barracas de discos antigos e pastéis fritos na hora, um senhor tocava choro no cavaquinho. Alguém perguntou quanto custava a mexerica, e a vendedora respondeu, rindo: pra você, R$ 3,50 o quilo!",
+  "O ônibus atrasou de novo, então resolvi ir a pé até a estação. No caminho, parei numa padaria e pedi um pingado com pão na chapa. Quando cheguei, o trem já estava saindo, mas o maquinista segurou a porta e eu consegui entrar.",
+  "Lá no interior de Minas, a vovó guardava o queijo curado numa prateleira alta da despensa. Toda tarde ela passava um café forte no coador de pano e chamava os netos pra contar histórias de assombração.",
+  "Atenção, passageiros do voo para Recife: o embarque foi transferido para o portão 12. O voo sai às 22h15 do dia 25/12. Pedimos que todos estejam com o documento em mãos. Obrigado e boa viagem!",
+];
+const $ = id => document.getElementById(id);
+const st = (t, c = "") => { $("st").textContent = t; $("st").className = c; };
+let voz, it = 0;
+
+function iniciar(modelo) {
+  voz?.parar();
+  $("ler").disabled = true;
+  const t0 = performance.now(), mb = {};
+  voz = new Cadu({ modelo, aoProgresso: p => { mb[p.rotulo] = p; st("baixando " + Object.values(mb).map(x => `${x.rotulo} ${(x.n / 1e6).toFixed(1)}${x.total ? "/" + (x.total / 1e6).toFixed(1) : ""} MB`).join(" · ")); } });
+  window.voz = voz;
+  voz.pronto.then(i => { st(`pronto · ${modelo} · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false; })
+            .catch(e => st("erro: " + e.message, "err"));
+}
+
+function modo(lendo, frases = []) {
+  $("texto").style.display = lendo ? "none" : ""; $("leitura").style.display = lendo ? "block" : "none";
+  $("ler").disabled = lendo; $("pausar").disabled = !lendo; $("parar").disabled = !lendo; $("pausar").textContent = "⏸ Pausar";
+  if (lendo) { $("leitura").replaceChildren(...frases.map(f => Object.assign(document.createElement("span"), { textContent: f + " " }))); }
+}
+
+$("ler").onclick = async () => {
+  const texto = $("texto").value;
+  modo(true, dividirFrases(normalizar(texto)));
+  try {
+    const r = await voz.falar(texto, { velocidade: +$("vel").value, aoFrase: i => {
+      [...$("leitura").children].forEach((s, k) => { s.className = k < i ? "lido" : k === i ? "on" : ""; });
+    }});
+    window.__ultimo = r;
+    if (r.primeiroSom != null) st(`primeiro som em ${r.primeiroSom.toFixed(2)} s · ${r.tempoReal.toFixed(0)}× tempo real${r.interrompido ? " · interrompido" : ""}`, "ok");
+  } catch (e) { st("erro: " + e.message, "err"); }
+  modo(false);
+};
+$("pausar").onclick = async () => {
+  if (voz.estado === "falando") { await voz.pausar(); $("pausar").textContent = "▶ Continuar"; }
+  else { await voz.continuar(); $("pausar").textContent = "⏸ Pausar"; }
+};
+$("parar").onclick = () => voz.parar();
+$("sortear").onclick = () => { voz.parar(); it = (it + 1) % TEXTOS.length; $("texto").value = TEXTOS[it]; };
+$("modelo").onchange = e => iniciar(e.target.value);
+$("vel").oninput = e => $("velv").textContent = (+e.target.value).toFixed(2).replace(".", ",") + "×";
+iniciar("int8");
+</script>
+</body>
+</html>

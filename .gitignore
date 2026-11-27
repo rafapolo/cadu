@@ -1,0 +1,8 @@
+# gerados por scripts/build.sh
+build/
+public/models/*.onnx
+public/vendor/ort/
+public/vendor/piper/
+node_modules/
+.DS_Store
+dist/

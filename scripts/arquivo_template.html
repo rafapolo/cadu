@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cadu · voz pt-BR</title>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1b1b1d; --mut:#6b6b73; --card:#fff; --line:#e3e3e0; --ac:#2563eb; --hl:#dbeafe; --ok:#15803d; --err:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121214; --fg:#ececec; --mut:#8d8d96; --card:#1c1c20; --line:#2c2c31; --ac:#60a5fa; --hl:#1e3a5f; --ok:#4ade80; --err:#f87171; } }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, sans-serif; margin:0; padding:24px 16px; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--mut); margin:0 0 18px; font-size:14px; }
+  textarea, #leitura { width:100%; min-height:140px; padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:17px/1.6 system-ui, sans-serif; }
+  textarea { resize:vertical; }
+  #leitura { display:none; }
+  #leitura span { border-radius:4px; padding:1px 2px; transition:background .15s, color .15s; }
+  #leitura span.on { background:var(--hl); }
+  #leitura span.lido { color:var(--mut); }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); padding:7px 14px; border-radius:7px; cursor:pointer; }
+  button.pri { background:var(--ac); border-color:var(--ac); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  label { color:var(--mut); font-size:14px; display:flex; align-items:center; gap:6px; }
+  #st { color:var(--mut); font-size:13px; font-variant-numeric:tabular-nums; min-height:20px; }
+  #st.ok { color:var(--ok); } #st.err { color:var(--err); }
+  .nota { color:var(--mut); font-size:13px; margin-top:18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>cadu · voz pt-BR</h1>
+  <p class="sub">Arquivo único, funciona offline com duplo clique. Tudo roda no seu navegador.</p>
+  <textarea id="texto">O Dr. Silva chegou às 14h30 na feira da praça. Entre barracas de discos antigos e pastéis fritos na hora, um senhor tocava choro no cavaquinho. Alguém perguntou quanto custava a mexerica, e a vendedora respondeu, rindo: pra você, R$ 3,50 o quilo!</textarea>
+  <div id="leitura"></div>
+  <div class="bar">
+    <button class="pri" id="ler" disabled>▶ Ler</button>
+    <button id="pausar" disabled>⏸ Pausar</button>
+    <button id="parar" disabled>■ Parar</button>
+    <label>Velocidade <input id="vel" type="range" min="0.7" max="1.5" step="0.05" value="1"> <span id="velv">1,00×</span></label>
+  </div>
+  <div id="st">carregando…</div>
+  <p class="nota">Voz cadu (Piper, dados CC0) · modelo int8 · fonemizador espeak-ng (GPL-3) · onnxruntime-web (MIT).</p>
+</main>
+
+<script>/*FONEMIZADOR*/</script>
+<script>/*ORT*/</script>
+<script>window.__CADU = /*DADOS*/;</script>
+<script type="module">
+/*NORMALIZAR*/
+
+const D = window.__CADU;
+const $ = id => document.getElementById(id);
+const st = (t, c = "") => { $("st").textContent = t; $("st").className = c; };
+const deB64 = async s => Uint8Array.fromBase64 ? Uint8Array.fromBase64(s)
+  : new Uint8Array(await (await fetch("data:application/octet-stream;base64," + s)).arrayBuffer());
+const respirar = () => new Promise(r => setTimeout(r, 0));
+
+let cfg = D.cfg, sessao, wasmFon, dadosFon, ctx, execucao = 0, fontes = [];
+
+function fonemizar(frases) {
+  return new Promise((resolve, reject) => {
+    const saida = [];
+    createPiperPhonemize({
+      instantiateWasm: (imports, ok) => { WebAssembly.instantiate(wasmFon, imports).then(i => ok(i, wasmFon)); return {}; },
+      getPreloadedPackage: () => dadosFon,
+      print: l => { saida.push(JSON.parse(l).phonemes); if (saida.length === frases.length) resolve(saida); },
+      printErr: m => console.warn("[cadu] espeak:", m),
+    }).then(m => m.callMain(["-l", cfg.espeak.voice, "--input", JSON.stringify(frases.map(text => ({ text }))), "--espeak_data", "/espeak-ng-data"]))
+      .catch(reject);
+  });
+}
+
+function paraIds(fon) {
+  const mapa = cfg.phoneme_id_map, ids = [...mapa["^"], ...mapa["_"]];
+  for (const p of fon) if (mapa[p]) ids.push(...mapa[p], ...mapa["_"]);
+  ids.push(...mapa["$"]);
+  return ids;
+}
+
+async function gerar(ids, escala) {
+  const out = await sessao.run({
+    input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+    input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
+    scales: new ort.Tensor("float32", Float32Array.of(cfg.inference.noise_scale, escala, cfg.inference.noise_w), [3]),
+  });
+  return out.output.data;
+}
+
+async function iniciar() {
+  try {
+    const t0 = performance.now();
+    const [modelo, ortWasm, fw, fd] = await Promise.all([D.modelo, D.ortWasm, D.fonWasm, D.fonData].map(deB64));
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmBinary = ortWasm.buffer;
+    ort.env.wasm.wasmPaths = { mjs: URL.createObjectURL(new Blob([D.ortGlue], { type: "text/javascript" })) };
+    wasmFon = await WebAssembly.compile(fw);
+    dadosFon = fd.buffer;
+    sessao = await ort.InferenceSession.create(modelo, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    await gerar(paraIds((await fonemizar(["Oi."]))[0]), 1);
+    st(`pronto · carregou em ${((performance.now() - t0) / 1000).toFixed(1)} s`, "ok");
+    window.__pronto = true;
+    $("ler").disabled = false;
+  } catch (e) { console.error("[cadu]", e); st("erro: " + (e.message || e), "err"); }
+}
+
+function modo(lendo, frases = []) {
+  $("texto").style.display = lendo ? "none" : ""; $("leitura").style.display = lendo ? "block" : "none";
+  $("ler").disabled = lendo; $("pausar").disabled = !lendo; $("parar").disabled = !lendo; $("pausar").textContent = "⏸ Pausar";
+  if (lendo) $("leitura").replaceChildren(...frases.map(f => Object.assign(document.createElement("span"), { textContent: f + " " })));
+}
+
+async function ler() {
+  const id = ++execucao, frases = dividirFrases(normalizar($("texto").value));
+  if (!frases.length) return;
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") await ctx.resume();
+  modo(true, frases);
+  const sr = cfg.audio.sample_rate, escala = cfg.inference.length_scale / +$("vel").value, t0 = performance.now();
+  const fon = await fonemizar(frases);
+  let quando = ctx.currentTime + 0.05, restantes = frases.length, primeiro = null, geracao = 0, audio = 0;
+  for (let i = 0; i < frases.length; i++) {
+    if (id !== execucao) return;
+    await respirar();                       // deixa a interface atualizar entre as frases
+    const tg = performance.now();
+    const pcm = await gerar(paraIds(fon[i]), escala);
+    if (id !== execucao) return;
+    geracao += (performance.now() - tg) / 1000; audio += pcm.length / sr;
+    const buf = ctx.createBuffer(1, pcm.length, sr); buf.copyToChannel(pcm, 0);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+    quando = Math.max(quando, ctx.currentTime + 0.02); src.start(quando);
+    const marca = quando, span = $("leitura").children[i];
+    const vigiar = () => { if (id !== execucao) return; if (ctx.currentTime >= marca) [...$("leitura").children].forEach((s, k) => s.className = k < i ? "lido" : k === i ? "on" : ""); else requestAnimationFrame(vigiar); };
+    vigiar();
+    quando += buf.duration + 0.2;
+    fontes.push(src);
+    src.onended = () => { fontes = fontes.filter(s => s !== src); if (--restantes === 0 && id === execucao) modo(false); };
+    primeiro ??= (performance.now() - t0) / 1000;
+    st(`primeiro som em ${primeiro.toFixed(2)} s · ${(audio / geracao).toFixed(0)}× tempo real`, "ok");
+    window.__ultimo = { primeiro, rtf: audio / geracao, frases: i + 1 };
+  }
+}
+
+function parar() {
+  execucao++;
+  fontes.forEach(s => { s.onended = null; try { s.stop(); } catch {} }); fontes = [];
+  if (ctx?.state === "suspended") ctx.resume();
+  modo(false);
+}
+
+$("ler").onclick = ler;
+$("parar").onclick = parar;
+$("pausar").onclick = async () => {
+  if (ctx.state === "running") { await ctx.suspend(); $("pausar").textContent = "▶ Continuar"; }
+  else { await ctx.resume(); $("pausar").textContent = "⏸ Pausar"; }
+};
+$("vel").oninput = e => $("velv").textContent = (+e.target.value).toFixed(2).replace(".", ",") + "×";
+iniciar();
+</script>
+</body>
+</html>
