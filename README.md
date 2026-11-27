@@ -18,6 +18,19 @@ npm test                                 # testes do normalizador
 
 O build precisa de `curl`, `python3` e `uv`.
 
+## Sem servidor (duplo clique)
+
+`python3 scripts/build_arquivo.py`, que o `build.sh` já roda no final, gera **`dist/cadu.html`**: um arquivo único de 53 MB que abre via `file://` e funciona offline. O modelo, o onnxruntime e o fonemizador vão embutidos em base64.
+
+Comparado com a versão servida, há três diferenças. Ele roda na thread principal, porque `file://` bloqueia worker em módulo. Usa só 1 thread, ~8× tempo real, já que não há `crossOriginIsolated`. E não tem cache: tudo carrega da memória a cada abertura, em ~1,3 s.
+
+| | `public/` com servidor estático | `dist/cadu.html` |
+|---|---|---|
+| Precisa de servidor | estático, qualquer um, sem backend de TTS | não |
+| Download | ~21,5 MB (brotli), cacheado | 53 MB, um arquivo |
+| Worker / threads | sim / até 4 com `--threads` | não / 1 |
+| 1º som (M4) | 0,15–0,5 s | ~0,5 s |
+
 ## API
 
 ```js
