@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>cadu · voz pt-BR no navegador</title>
 <meta name="description" content="Voz neural em português do Brasil rodando 100% no navegador: offline, privada e grátis. Cole um texto e ouça.">
-<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#070718" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,7 +25,7 @@
 <meta name="twitter:image" content="https://rafapolo.github.io/cadu/og.png">
 <style>
   :root { --bg:#f6f6f4; --fg:#1b1b1d; --mut:#6b6b73; --card:#fff; --line:#e3e3e0; --ac:#2563eb; --hl:#dbeafe; --ok:#15803d; --err:#b91c1c; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121214; --fg:#ececec; --mut:#8d8d96; --card:#1c1c20; --line:#2c2c31; --ac:#60a5fa; --hl:#1e3a5f; --ok:#4ade80; --err:#f87171; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#070718; --fg:#ececec; --mut:#8d8d96; --card:#1c1c20; --line:#2c2c31; --ac:#60a5fa; --hl:#1e3a5f; --ok:#4ade80; --err:#f87171; } }
   * { box-sizing:border-box; }
   body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, -apple-system, sans-serif; margin:0;
          padding:24px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -101,7 +101,13 @@ function iniciar() {
   voz?.fechar();
   $("ler").disabled = true;
   const t0 = performance.now(), mb = {};
-  voz = new Cadu({ aoProgresso: p => { mb[p.rotulo] = p; st("baixando " + Object.values(mb).map(x => `${x.rotulo} ${(x.n / 1e6).toFixed(1)}${x.total ? "/" + (x.total / 1e6).toFixed(1) : ""} MB`).join(" · ")); } });
+  // Progresso somado de todos os arquivos: "baixando 12,3 / 24,1 MB (51%)". Sem content-length, só os MB.
+  voz = new Cadu({ aoProgresso: p => {
+    mb[p.rotulo] = p;
+    const xs = Object.values(mb), n = xs.reduce((s, x) => s + x.n, 0), total = xs.reduce((s, x) => s + x.total, 0);
+    const f = v => (v / 1e6).toFixed(1).replace(".", ",");
+    st(total && xs.every(x => x.total) ? `baixando ${f(n)} / ${f(total)} MB (${Math.min(100, Math.round(n / total * 100))}%)` : `baixando ${f(n)} MB`);
+  } });
   window.voz = voz;
   voz.pronto.then(i => {
     st(`pronto · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false;

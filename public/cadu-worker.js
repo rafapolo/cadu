@@ -20,6 +20,7 @@ async function baixar(url, rotulo) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`);
   const total = +r.headers.get("content-length") || 0, leitor = r.body.getReader(), partes = [];
+  enviar({ tipo: "progresso", rotulo, n: 0, total }); // tamanho de cada arquivo logo no início: o % não pula
   let n = 0, ultimo = 0;
   for (;;) {
     const { done, value } = await leitor.read();
@@ -27,6 +28,7 @@ async function baixar(url, rotulo) {
     partes.push(value); n += value.length;
     if (n - ultimo > 512 * 1024) { ultimo = n; enviar({ tipo: "progresso", rotulo, n, total }); }
   }
+  enviar({ tipo: "progresso", rotulo, n, total: total || n });
   const buf = new Uint8Array(n); let o = 0;
   for (const p of partes) { buf.set(p, o); o += p.length; }
   try { cache && await cache.put(url, new Response(buf)); } catch {}
