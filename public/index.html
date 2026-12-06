@@ -170,9 +170,11 @@ function iniciar() {
     st(`carregando ${Math.min(99, Math.floor(mostrado * 100))}%${detalhe}`);
     animando = requestAnimationFrame(passo);
   };
+  let mbTxt = "";
   voz = new Cadu({ aoProgresso: p => {
     marco = { ...p, desde: performance.now() };
-    detalhe = p.etapa === "baixando" ? (p.n ? ` · ${f(p.n)} / ${f(p.total)} MB` : "") : ROTULO[p.etapa] ?? "";
+    if (p.etapa === "baixando") mbTxt = ` · ${f(p.n)} / ${f(p.total)} MB`;
+    detalhe = mbTxt + (ROTULO[p.etapa] ?? "");
     animando ||= requestAnimationFrame(passo);
   } });
   voz.pronto.finally(() => { cancelAnimationFrame(animando); });
