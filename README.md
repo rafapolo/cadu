@@ -26,6 +26,24 @@ import { falar } from "./cadu.js";
 botao.onclick = () => falar("O Dr. Silva chegou às 14h30. Custa R$ 3,50!");
 ```
 
+## No terminal (CLI)
+
+Usa o mesmo modelo int8, o mesmo fonemizador e o mesmo normalizador do navegador. A inferência roda nativa, com `onnxruntime-node`. Precisa de Node 20+.
+
+```bash
+git clone https://github.com/rafapolo/cadu.git && cd cadu
+npm install                                    # instala onnxruntime-node
+npm link                                       # opcional: deixa o comando `cadu` no PATH
+
+cadu "O Dr. Silva chegou às 14h30. Custa R$ 3,50!"      # fala na hora (afplay, paplay, aplay ou ffplay)
+cadu -v 1.3 "Falando um pouco mais rápido."              # velocidade de 0.7 a 1.5
+cadu -o saida.wav "Grava em WAV em vez de tocar."        # WAV 22050 Hz, 16 bits, mono
+echo "Lê da entrada padrão." | cadu                      # sem texto: lê o stdin
+cat capitulo.txt | cadu -o capitulo.wav                  # um texto longo inteiro
+```
+
+Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para gerar a frase de exemplo, o CLI leva ~0,9 s no M4, incluindo carregar o modelo.
+
 ## Rodar
 
 ```bash

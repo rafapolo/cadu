@@ -4,9 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Voz pt-BR (Piper cadu) rodando no navegador: falar(texto)",
+  "bin": {
+    "cadu": "bin/cadu.mjs"
+  },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "bash scripts/build.sh",
-    "serve": "python3 scripts/servir.py"
+    "serve": "python3 scripts/servir.py",
+    "falar": "node bin/cadu.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1"
   }
 }
