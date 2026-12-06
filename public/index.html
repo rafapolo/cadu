@@ -39,6 +39,7 @@
   <div class="bar">
     <button class="pri" id="ler" disabled>▶ Ler</button>
     <button id="sortear">🎲 Outro texto</button>
+    <button id="link" hidden title="Copia um link que abre a página já falando este texto">🔗 Copiar link</button>
   </div>
   <div class="bar">
     <label>Velocidade <input id="vel" type="range" min="0.7" max="1.5" step="0.05" value="1"> <span id="velv">1,00×</span></label>
@@ -49,7 +50,7 @@
 </main>
 
 <script type="module">
-import { Cadu, normalizar, dividirFrases, textoDaUrl } from "./cadu.js";
+import { Cadu, normalizar, dividirFrases, textoDaUrl, urlDaFala } from "./cadu.js";
 
 const TEXTOS = [
   "O Dr. Silva chegou às 14h30 na feira da praça. Entre barracas de discos antigos e pastéis fritos na hora, um senhor tocava choro no cavaquinho. Alguém perguntou quanto custava a mexerica, e a vendedora respondeu, rindo: pra você, R$ 3,50 o quilo!",
@@ -111,7 +112,20 @@ $("ler").onclick = async () => {
   if (voz.estado === "falando") { await voz.pausar(); $("ler").textContent = "▶ Continuar"; }
   else { await voz.continuar(); $("ler").textContent = "⏸ Pausar"; }
 };
-$("sortear").onclick = () => { voz.parar(); it = (it + 1) % TEXTOS.length; $("texto").value = TEXTOS[it]; };
+$("sortear").onclick = () => { voz.parar(); it = (it + 1) % TEXTOS.length; $("texto").value = TEXTOS[it]; mudouTexto(); };
+// Botão de link aparece quando o texto muda; copia ?fala=… e deixa a barra de endereço igual.
+const textoInicial = $("texto").value;
+function mudouTexto() {
+  $("link").hidden = !$("texto").value.trim() || $("texto").value === textoInicial;
+  $("link").textContent = "🔗 Copiar link";
+}
+$("texto").oninput = mudouTexto;
+$("link").onclick = async () => {
+  const url = urlDaFala($("texto").value.trim(), location.href);
+  history.replaceState(null, "", url);
+  try { await navigator.clipboard.writeText(url); $("link").textContent = "✓ Link copiado"; }
+  catch { $("link").textContent = "✓ Link na barra de endereço"; }
+};
 $("vel").oninput = e => {
   $("velv").textContent = (+e.target.value).toFixed(2).replace(".", ",") + "×";
   voz.velocidade = +e.target.value; // vale na hora, inclusive no meio da leitura

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pausaApos, suavizar } from "../public/audio.js";
-import { textoDaUrl } from "../public/cadu.js";
+import { textoDaUrl, urlDaFala } from "../public/cadu.js";
 
 test("pausa cresce com a pontuação final", () => {
   const virgula = pausaApos("primeira parte,"), ponto = pausaApos("Fim."),
@@ -40,3 +40,11 @@ const urls = [
 ];
 for (const [search, esperado] of urls)
   test(`textoDaUrl: ${JSON.stringify(search)}`, () => assert.equal(textoDaUrl(search), esperado));
+
+test("urlDaFala: ida e volta com textoDaUrl, descartando query e hash antigos", () => {
+  for (const texto of ["Olá meu povo!", "1 + 1 = 2 & 50% off? #sim", "linha 1\nlinha 2", "R$ 3,50 às 14h30."]) {
+    const url = urlDaFala(texto, "https://rafapolo.github.io/cadu/?fala=velho&x=1#ancora");
+    assert.ok(url.startsWith("https://rafapolo.github.io/cadu/?fala="));
+    assert.equal(textoDaUrl(new URL(url).search), texto);
+  }
+});

@@ -23,6 +23,12 @@ export function textoDaUrl(search) {
   try { return decodeURIComponent(t).trim(); } catch { return t.trim(); }
 }
 
+/** Link para a página `base` (sem query/hash) que já fala `texto`; inverso de textoDaUrl. */
+export function urlDaFala(texto, base) {
+  const u = new URL(base);
+  return u.origin + u.pathname + "?fala=" + encodeURIComponent(texto);
+}
+
 export class Cadu {
   #worker; #ctx = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
 
