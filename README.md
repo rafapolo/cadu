@@ -50,13 +50,13 @@ Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para 
 ## Rodar
 
 ```bash
-bash scripts/build.sh                    # baixa modelo, onnxruntime-web e fonemizador; quantiza; enxuga o espeak
+bash scripts/build.sh                    # regenera dist/cadu.html; só baixa algo se faltar arquivo em public/
 python3 scripts/servir.py                # http://localhost:8931
 python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service worker já faz isso sozinho)
 npm test                                 # normalizador, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
 ```
 
-O build precisa de `curl`, `python3` e `uv`.
+Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3` e, para requantizar o modelo, `uv`.
 
 ## Sem servidor (duplo clique)
 

@@ -25,8 +25,10 @@ dados = {
 
 html = (R / "scripts/arquivo_template.html").read_text()
 for marca, conteudo in {
-    "/*FONEMIZADOR*/": (R / "build/tmp/piper_phonemize_ptbr.js").read_text(),
-    "/*ORT*/": (R / "build/tmp/ort.wasm.min.js").read_text(),
+    # a cola do fonemizador é a mesma do worker, sem o "export" final (aqui roda como script clássico)
+    "/*FONEMIZADOR*/": re.sub(r"\s*export default createPiperPhonemize;\s*$", "\n",
+                              (R / "public/vendor/piper/piper_phonemize_ptbr.mjs").read_text()),
+    "/*ORT*/": (R / "scripts/vendor/ort.wasm.min.js").read_text(),
     "/*DADOS*/": json.dumps(dados, ensure_ascii=False),
     "/*NORMALIZAR*/": normalizar,
 }.items():
