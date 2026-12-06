@@ -47,7 +47,6 @@
   </div>
   <div class="bar">
     <label>Velocidade <input id="vel" type="range" min="0.7" max="1.5" step="0.05" value="1"> <span id="velv">1,00×</span></label>
-    <label id="gpuL" hidden><input id="gpu" type="checkbox"> GPU (WebGPU, +29 MB)</label>
   </div>
   <div id="st">carregando…</div>
   <p class="nota">Código: <a href="https://github.com/rafapolo/cadu" target="_blank">github.com/rafapolo/cadu</a> · Uso: <code>import { falar } from "./cadu.js"; falar("Olá!")</code> · Modelo: <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR/cadu/medium" target="_blank">rhasspy/piper-voices · cadu</a> (dados CC0) · Fonemizador: espeak-ng (GPL-3).</p>
@@ -67,13 +66,13 @@ const st = (t, c = "") => { $("st").textContent = t; $("st").className = c; };
 let voz, it = 0;
 
 function iniciar() {
-  voz?.fechar(); // trocar de backend: libera o worker antigo antes de criar outro
+  voz?.fechar();
   $("ler").disabled = true;
   const t0 = performance.now(), mb = {};
-  voz = new Cadu({ webgpu: $("gpu").checked, aoProgresso: p => { mb[p.rotulo] = p; st("baixando " + Object.values(mb).map(x => `${x.rotulo} ${(x.n / 1e6).toFixed(1)}${x.total ? "/" + (x.total / 1e6).toFixed(1) : ""} MB`).join(" · ")); } });
+  voz = new Cadu({ aoProgresso: p => { mb[p.rotulo] = p; st("baixando " + Object.values(mb).map(x => `${x.rotulo} ${(x.n / 1e6).toFixed(1)}${x.total ? "/" + (x.total / 1e6).toFixed(1) : ""} MB`).join(" · ")); } });
   window.voz = voz;
   voz.pronto.then(i => {
-    st(`pronto · ${i.backend} · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false;
+    st(`pronto · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false;
     if (falaDaUrl && !falouUrl) { falouUrl = true; falarDaUrl(); }
   })
             .catch(e => st("erro: " + e.message, "err"));
@@ -205,8 +204,6 @@ $("vel").oninput = e => {
   $("velv").textContent = (+e.target.value).toFixed(2).replace(".", ",") + "×";
   voz.velocidade = +e.target.value; // vale na hora, inclusive no meio da leitura
 };
-$("gpu").onchange = iniciar;
-$("gpuL").hidden = !navigator.gpu;
 
 // O service worker adiciona COOP/COEP (multithread) e cache offline. Na 1ª visita a página ainda
 // não é controlada por ele: recarrega uma vez para ganhar crossOriginIsolated.

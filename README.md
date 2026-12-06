@@ -76,8 +76,8 @@ Comparado com a versão servida, há três diferenças. Ele roda na thread princ
 ```js
 import { Cadu, falar, normalizar, dividirFrases } from "./cadu.js";
 
-const voz = new Cadu({ webgpu: false, aoProgresso: p => console.log(p.rotulo, p.n, p.total) });
-await voz.pronto;                     // { segundos, sr, threads, backend: "wasm" | "webgpu" }
+const voz = new Cadu({ aoProgresso: p => console.log(p.rotulo, p.n, p.total) });
+await voz.pronto;                     // { segundos, sr, threads }
 const r = await voz.falar(texto, {
   velocidade: 1.1,                    // 0.7–1.5
   aoFrase: (i, frase) => {},          // chamada quando a frase i começa a tocar
@@ -89,7 +89,6 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 - `falar()` precisa ser chamada a partir de um clique na primeira vez, porque o navegador só libera o áudio depois de um gesto do usuário.
 - A fonemização e a inferência rodam num Web Worker (`cadu-worker.js`), então a página não trava.
 - O texto é lido frase por frase. A 1ª frase é fonemizada sozinha, para o primeiro som sair logo, e o worker gera no máximo 2 frases à frente da que está tocando: mudar a velocidade ou interromper não desperdiça processamento.
-- `webgpu: true` tenta rodar na GPU (baixa ~29 MB a mais de runtime) e, se não der, volta para o WASM. Não é o padrão: o modelo usa operadores int8 que o WebGPU não acelera, então o WASM multithread costuma ser tão rápido quanto.
 - O modelo fica no Cache API depois do 1º download. Se trocar algum arquivo de `public/models` ou `public/vendor`, suba a constante `CACHE` em `cadu-worker.js`, senão o navegador continua usando a cópia antiga.
 - A demo registra `sw.js`, um service worker que adiciona COOP/COEP (→ `crossOriginIsolated` → até 4 threads, mesmo no GitHub Pages) e guarda tudo para funcionar offline. Na 1ª visita a página recarrega uma vez para passar a ser controlada por ele.
 
@@ -134,7 +133,7 @@ public/
   audio.js           pausa conforme a pontuação + rampa de 8 ms nas bordas (sem estalos)
   index.html         demo
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
-  vendor/ort/        onnxruntime-web 1.31.1 (WASM + bundle WebGPU opcional)  (gerado)
+  vendor/ort/        onnxruntime-web 1.31.1 (WASM)                            (gerado)
   vendor/piper/      piper_phonemize (espeak-ng) só com pt-BR                 (gerado)
 scripts/
   build.sh           prepara tudo

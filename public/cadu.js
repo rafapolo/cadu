@@ -46,9 +46,8 @@ export function urlDaFala(texto, base) {
 export class Cadu {
   #worker; #ctx = null; #an = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
 
-  /** @param {{webgpu?: boolean, aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes]
-   *  webgpu: tenta a GPU (baixa ~29 MB a mais de runtime); se falhar, cai no WASM. */
-  constructor({ webgpu = false, aoProgresso } = {}) {
+  /** @param {{aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes] */
+  constructor({ aoProgresso } = {}) {
     this.#worker = new Worker(new URL("./cadu-worker.js", import.meta.url), { type: "module" });
     this.info = null;
     this.pronto = new Promise((ok, erro) => {
@@ -60,7 +59,7 @@ export class Cadu {
       };
       this.#worker.onerror = e => erro(new Error(e.message || "falha ao iniciar o worker"));
     });
-    this.#worker.postMessage({ tipo: "iniciar", webgpu });
+    this.#worker.postMessage({ tipo: "iniciar" });
   }
 
   get estado() {
