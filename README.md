@@ -117,7 +117,7 @@ Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de text
 | int8 só em enc_p + flow, resto fp32 | 23,3 MB | 0,083 (0,57×) |
 | **int8 só em enc_p + flow, resto guardado em fp16** | **18,8 MB** | **0,080 (0,55×)** |
 
-O que mais pesa é manter o **vocoder** em fp32. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Guardar dec e dp em fp16 tira 4,5 MB (4,2 MB com gzip) sem mudar a distância. Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só o int8 é publicado; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
+O que mais pesa é deixar o **vocoder** fora do int8. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Guardar dec e dp em fp16 tira 4,5 MB (4,2 MB com gzip) sem mudar a distância. Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só a variante do build é publicada; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
 
 ### Threads
 
@@ -140,7 +140,7 @@ scripts/
   build.sh           prepara tudo
   quantizar.py       int8 em enc_p + flow, resto guardado em fp16
   enxugar_espeak.py  reempacota o .data do emscripten só com pt-BR
-  testar_quantizacao.py  comparação fp32 × int8 (diagnóstico)
+  testar_quantizacao.py  comparação fp32 × variantes int8/fp16 (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
 bin/cadu.mjs         CLI (fala ou grava MP3)
 tests/               normalizar, audio (+ links ?fala=/?b64=), cli
@@ -156,4 +156,5 @@ tests/               normalizar, audio (+ links ?fala=/?b64=), cli
 ## Próximos passos possíveis
 
 - **onnxruntime com build reduzido**, só com os operadores do modelo. O `.wasm` cairia de 14,9 MB para alguns MB, mas isso exige compilar o ORT com emscripten.
+- ~~**Brotli/zstd**~~: não compensa. O GitHub Pages só serve gzip, mesmo quando o navegador aceita `br`/`zstd`. Com brotli -11, o modelo cairia só de 14,1 para ~13,3 MB e o runtime de 3,9 para 2,4 MB. Para isso, seria preciso publicar os arquivos já comprimidos e descomprimir em JS, com um decodificador próprio, travando a CPU no carregamento.
 - **Trocar o espeak-ng (GPL) por um G2P pt-BR próprio em JS**, o que deixaria tudo com licença permissiva.
