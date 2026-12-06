@@ -53,7 +53,7 @@ Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para 
 bash scripts/build.sh                    # baixa modelo, onnxruntime-web e fonemizador; quantiza; enxuga o espeak
 python3 scripts/servir.py                # http://localhost:8931
 python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service worker já faz isso sozinho)
-npm test                                 # testes do normalizador
+npm test                                 # normalizador, pausas/rampas, ?fala= e o CLI de ponta a ponta (~6 s)
 ```
 
 O build precisa de `curl`, `python3` e `uv`.
@@ -131,6 +131,7 @@ public/
   cadu-worker.js     worker: espeak-ng WASM + onnxruntime-web
   sw.js              service worker: COOP/COEP (multithread) + cache offline
   normalizar.js      normalização pt-BR + divisão em frases (função pura)
+  audio.js           pausa conforme a pontuação + rampa de 8 ms nas bordas (sem estalos)
   index.html         demo
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
   vendor/ort/        onnxruntime-web 1.31.1 (WASM + bundle WebGPU opcional)  (gerado)
@@ -141,7 +142,9 @@ scripts/
   enxugar_espeak.py  reempacota o .data do emscripten só com pt-BR
   testar_quantizacao.py  comparação fp32 × int8 (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
-tests/normalizar.test.mjs
+bin/cadu.mjs         CLI (fala ou grava MP3)
+tests/               normalizar, audio (+ ?fala=), cli
+.github/workflows/pages.yml  testa e publica public/ no GitHub Pages (só quando o site/código muda)
 ```
 
 ## Licenças

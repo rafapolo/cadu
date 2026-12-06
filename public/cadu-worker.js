@@ -1,5 +1,6 @@
 // Worker do cadu: fonemiza (espeak-ng WASM) e gera áudio (onnxruntime-web) fora da thread principal.
 import createPiperPhonemize from "./vendor/piper/piper_phonemize_ptbr.mjs";
+import { suavizar } from "./audio.js";
 
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
@@ -117,7 +118,7 @@ async function falar({ id, frases, de = 0, velocidade }) {
     const fonemas = i === de ? (await primeira)[0] : (await resto)[i - de - 1];
     if (id !== atual) return;
     const t = performance.now();
-    const pcm = await gerar(paraIds(fonemas), escala);
+    const pcm = suavizar(await gerar(paraIds(fonemas), escala), cfg.audio.sample_rate);
     if (id !== atual) return;
     enviar({ tipo: "audio", id, i, pcm, segundos: (performance.now() - t) / 1000 }, [pcm.buffer]);
   }

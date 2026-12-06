@@ -11,7 +11,17 @@
 //   voz.pausar(); voz.continuar(); voz.parar();
 
 import { normalizar, dividirFrases } from "./normalizar.js";
+import { pausaApos } from "./audio.js";
 export { normalizar, dividirFrases };
+
+/** Texto de `?fala=` numa query string. Pega o resto inteiro da URL, para o texto poder ter "&" e "?";
+ *  "+" vira espaço e um "%" solto não quebra (fica como veio). */
+export function textoDaUrl(search) {
+  const m = search.match(/[?&]fala=(.*)$/s);
+  if (!m) return "";
+  const t = m[1].replace(/\+/g, " ");
+  try { return decodeURIComponent(t).trim(); } catch { return t.trim(); }
+}
 
 export class Cadu {
   #worker; #ctx = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
@@ -122,7 +132,7 @@ export class Cadu {
       f.aoFrase?.(i, f.frases[i]);
     };
     vigiar();
-    f.quando += buf.duration + 0.2;
+    f.quando += buf.duration + pausaApos(f.frases[i]) / this.#velocidade;
     this.#fontes.add(src);
     src.onended = () => {
       this.#fontes.delete(src);

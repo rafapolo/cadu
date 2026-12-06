@@ -49,7 +49,7 @@
 </main>
 
 <script type="module">
-import { Cadu, normalizar, dividirFrases } from "./cadu.js";
+import { Cadu, normalizar, dividirFrases, textoDaUrl } from "./cadu.js";
 
 const TEXTOS = [
   "O Dr. Silva chegou às 14h30 na feira da praça. Entre barracas de discos antigos e pastéis fritos na hora, um senhor tocava choro no cavaquinho. Alguém perguntou quanto custava a mexerica, e a vendedora respondeu, rindo: pra você, R$ 3,50 o quilo!",
@@ -74,12 +74,8 @@ function iniciar() {
             .catch(e => st("erro: " + e.message, "err"));
 }
 
-// ?fala=texto → preenche e já fala. Lê o resto da URL inteiro, para o texto poder ter "&" e "?".
-const falaDaUrl = (() => {
-  const m = location.search.match(/[?&]fala=(.*)$/s);
-  if (!m) return "";
-  try { return decodeURIComponent(m[1].replace(/\+/g, " ")); } catch { return m[1]; }
-})();
+// ?fala=texto → preenche e já fala.
+const falaDaUrl = textoDaUrl(location.search);
 if (falaDaUrl) $("texto").value = falaDaUrl;
 let falouUrl = false;
 
