@@ -32,14 +32,15 @@ Usa o mesmo modelo int8, o mesmo fonemizador e o mesmo normalizador do navegador
 
 ```bash
 git clone https://github.com/rafapolo/cadu.git && cd cadu
-npm install                                    # instala onnxruntime-node
+npm install                                    # instala onnxruntime-node e o encoder MP3 (lamejs)
 npm link                                       # opcional: deixa o comando `cadu` no PATH
 
 cadu "O Dr. Silva chegou às 14h30. Custa R$ 3,50!"      # fala na hora (afplay, paplay, aplay ou ffplay)
 cadu -v 1.3 "Falando um pouco mais rápido."              # velocidade de 0.7 a 1.5
-cadu -o saida.wav "Grava em WAV em vez de tocar."        # WAV 22050 Hz, 16 bits, mono
+cadu -o saida.mp3 "Grava em MP3 em vez de tocar."       # MP3 mono 22 kHz, 64 kbps
+cadu -b 32 -o leve.mp3 "Arquivo menor."                 # bitrate em kbps
 echo "Lê da entrada padrão." | cadu                      # sem texto: lê o stdin
-cat capitulo.txt | cadu -o capitulo.wav                  # um texto longo inteiro
+cat capitulo.txt | cadu -o capitulo.mp3                 # um texto longo inteiro
 ```
 
 Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para gerar a frase de exemplo, o CLI leva ~0,9 s no M4, incluindo carregar o modelo.
