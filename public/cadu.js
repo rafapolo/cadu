@@ -1,22 +1,24 @@
-// cadu: voz pt-BR (Piper, voz "cadu") rodando 100% no navegador.
+// cadu: voz pt-BR (Piper, voz "cadu", int8) rodando 100% no navegador.
 //
 //   import { falar } from "./cadu.js";
 //   botao.onclick = () => falar("Olá! Tudo bem?");
 //
 // ou, com controle:
-//   const voz = new Cadu({ modelo: "int8", aoProgresso: p => console.log(p) });
+//   const voz = new Cadu({ aoProgresso: p => console.log(p) });
 //   await voz.pronto;
 //   await voz.falar(texto, { velocidade: 1.1, aoFrase: (i, frase) => {} });
+//   voz.velocidade = 1.3; // vale na hora, mesmo no meio da leitura
 //   voz.pausar(); voz.continuar(); voz.parar();
 
 import { normalizar, dividirFrases } from "./normalizar.js";
 export { normalizar, dividirFrases };
 
 export class Cadu {
-  #worker; #ctx = null; #fontes = new Set(); #id = 0; #fala = null;
+  #worker; #ctx = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
 
-  /** @param {{modelo?: "int8"|"fp32", aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes] */
-  constructor({ modelo = "int8", aoProgresso } = {}) {
+  /** @param {{webgpu?: boolean, aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes]
+   *  webgpu: tenta a GPU (baixa ~29 MB a mais de runtime); se falhar, cai no WASM. */
+  constructor({ webgpu = false, aoProgresso } = {}) {
     this.#worker = new Worker(new URL("./cadu-worker.js", import.meta.url), { type: "module" });
     this.info = null;
     this.pronto = new Promise((ok, erro) => {
@@ -28,12 +30,26 @@ export class Cadu {
       };
       this.#worker.onerror = e => erro(new Error(e.message || "falha ao iniciar o worker"));
     });
-    this.#worker.postMessage({ tipo: "iniciar", modelo });
+    this.#worker.postMessage({ tipo: "iniciar", webgpu });
   }
 
   get estado() {
     if (!this.#fala) return "parado";
     return this.#ctx?.state === "suspended" ? "pausado" : "falando";
+  }
+
+  get velocidade() { return this.#velocidade; }
+
+  /** Muda a velocidade (0.7–1.5). No meio da leitura, regera a partir da frase que está tocando. */
+  set velocidade(v) {
+    this.#velocidade = v;
+    const f = this.#fala;
+    if (!f) return;
+    this.#pararFontes();
+    f.id = ++this.#id;
+    f.quando = this.#ctx.currentTime + 0.05;
+    f.restantes = f.frases.length - f.tocando;
+    this.#worker.postMessage({ tipo: "falar", id: f.id, frases: f.frases, de: f.tocando, velocidade: v });
   }
 
   /**
@@ -42,8 +58,9 @@ export class Cadu {
    * @param {string} texto
    * @param {{velocidade?: number, aoFrase?: (i:number, frase:string)=>void, normalizar?: boolean}} [opcoes]
    */
-  async falar(texto, { velocidade = 1, aoFrase, normalizar: norm = true } = {}) {
+  async falar(texto, { velocidade = this.#velocidade, aoFrase, normalizar: norm = true } = {}) {
     this.parar();
+    this.#velocidade = velocidade;
     this.#ctx ??= new AudioContext();
     if (this.#ctx.state === "suspended") await this.#ctx.resume(); // precisa vir de um clique
     await this.pronto;
@@ -51,9 +68,9 @@ export class Cadu {
     if (!frases.length) return { primeiroSom: 0, tempoReal: 0, frases };
     const id = ++this.#id, inicio = performance.now();
     return new Promise((resolve, reject) => {
-      this.#fala = { id, frases, aoFrase, resolve, reject, quando: this.#ctx.currentTime + 0.05,
+      this.#fala = { id, frases, aoFrase, resolve, reject, quando: this.#ctx.currentTime + 0.05, tocando: 0,
         restantes: frases.length, inicio, primeiroSom: null, geracao: 0, audio: 0 };
-      this.#worker.postMessage({ tipo: "falar", id, frases, velocidade });
+      this.#worker.postMessage({ tipo: "falar", id, frases, velocidade: this.#velocidade });
     });
   }
 
@@ -64,10 +81,14 @@ export class Cadu {
     const f = this.#fala;
     this.#fala = null;
     this.#worker.postMessage({ tipo: "parar" });
-    for (const s of this.#fontes) { s.onended = null; try { s.stop(); } catch {} }
-    this.#fontes.clear();
+    this.#pararFontes();
     if (this.#ctx?.state === "suspended") this.#ctx.resume();
     f?.resolve(this.#resumo(f, true));
+  }
+
+  #pararFontes() {
+    for (const s of this.#fontes) { s.onended = null; try { s.stop(); } catch {} }
+    this.#fontes.clear();
   }
 
   #resumo(f, interrompido = false) {
@@ -88,15 +109,19 @@ export class Cadu {
     src.start(f.quando);
     f.geracao += m.segundos; f.audio += buf.duration;
     f.primeiroSom ??= (performance.now() - f.inicio) / 1000;
-    if (f.aoFrase) {
-      const marca = f.quando, i = m.i;
-      const vigiar = () => {
-        if (this.#fala !== f) return;
-        if (ctx.currentTime >= marca) f.aoFrase(i, f.frases[i]);
-        else requestAnimationFrame(vigiar);
-      };
-      vigiar();
-    }
+    // Marca a frase que está tocando: libera o worker a gerar a próxima (ele fica só ADIANTE frases
+    // à frente), permite retomar dela ao mudar a velocidade e avisa aoFrase.
+    // setTimeout em vez de requestAnimationFrame: rAF para em aba de fundo e travaria a geração.
+    const marca = f.quando, i = m.i, id = f.id;
+    const vigiar = () => {
+      if (this.#fala !== f || f.id !== id) return;
+      const falta = marca - ctx.currentTime;
+      if (falta > 0) { setTimeout(vigiar, Math.max(10, falta * 1000)); return; }
+      f.tocando = i;
+      this.#worker.postMessage({ tipo: "tocando", id, i });
+      f.aoFrase?.(i, f.frases[i]);
+    };
+    vigiar();
     f.quando += buf.duration + 0.2;
     this.#fontes.add(src);
     src.onended = () => {
@@ -107,5 +132,5 @@ export class Cadu {
 }
 
 let padrao;
-/** Atalho: lê o texto com uma instância compartilhada (modelo int8). */
+/** Atalho: lê o texto com uma instância compartilhada. */
 export function falar(texto, opcoes) { return (padrao ??= new Cadu()).falar(texto, opcoes); }

@@ -1,6 +1,25 @@
 # cadu
 
-Voz pt-BR (Piper, voz **cadu**) rodando 100% no navegador, sem servidor de TTS.
+Voz pt-BR (Piper, voz **cadu**) rodando 100% no navegador, sem servidor de TTS. Demo: <https://rafapolo.github.io/cadu/>
+
+## Por que cadu
+
+Quem precisa de voz em português no navegador costuma ter três opções ruins:
+
+- **Web Speech API (`speechSynthesis`)**: a voz muda de navegador para navegador e de sistema para sistema. Em muitos não existe voz pt-BR, em outros ela é robótica, e algumas só funcionam on-line, mandando o texto para a nuvem do fabricante.
+- **TTS na nuvem** (Google, Azure, ElevenLabs…): soa bem, mas cobra por caractere, exige chave de API e backend, depende de rede e envia o texto do usuário para terceiros.
+- **Servidor de TTS próprio**: dá controle total, mas aí é preciso manter GPU/CPU, fila e latência de rede.
+
+O cadu resolve isso rodando um modelo neural de verdade **dentro da página**:
+
+- **Mesma voz em qualquer navegador moderno**, no celular ou no desktop.
+- **Privado**: o texto nunca sai do aparelho.
+- **Grátis e sem backend**: basta hospedagem estática (até GitHub Pages). Não há conta, chave nem custo por uso.
+- **Offline** depois da 1ª visita.
+- **Rápido**: o primeiro som sai em ~0,2–0,3 s, e a geração roda a ~17–28× o tempo real num notebook.
+- **Feito para pt-BR**: um normalizador lê "R$ 3,50", "14h30", "25/12", "Dr." e ordinais do jeito que um brasileiro falaria.
+
+O nome vem da voz **cadu** do [Piper](https://github.com/rhasspy/piper), treinada com um dataset pt-BR aberto (CC0). Ela é uma das vozes brasileiras mais naturais com licença livre.
 
 ```js
 import { falar } from "./cadu.js";
@@ -11,8 +30,8 @@ botao.onclick = () => falar("O Dr. Silva chegou às 14h30. Custa R$ 3,50!");
 
 ```bash
 bash scripts/build.sh                    # baixa modelo, onnxruntime-web e fonemizador; quantiza; enxuga o espeak
-python3 scripts/servir.py                # http://localhost:8931 (1 thread)
-python3 scripts/servir.py --threads      # com COOP/COEP → multithread (~3× mais rápido)
+python3 scripts/servir.py                # http://localhost:8931
+python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service worker já faz isso sozinho)
 npm test                                 # testes do normalizador
 ```
 
@@ -28,27 +47,30 @@ Comparado com a versão servida, há três diferenças. Ele roda na thread princ
 |---|---|---|
 | Precisa de servidor | estático, qualquer um, sem backend de TTS | não |
 | Download | ~21,5 MB (brotli), cacheado | 53 MB, um arquivo |
-| Worker / threads | sim / até 4 com `--threads` | não / 1 |
-| 1º som (M4) | 0,15–0,5 s | ~0,5 s |
+| Worker / threads | sim / até 4 (COOP/COEP via service worker) | não / 1 |
+| 1º som (M4) | 0,2–0,3 s | ~0,5 s |
 
 ## API
 
 ```js
 import { Cadu, falar, normalizar, dividirFrases } from "./cadu.js";
 
-const voz = new Cadu({ modelo: "int8", aoProgresso: p => console.log(p.rotulo, p.n, p.total) });
-await voz.pronto;                     // { segundos, sr, threads, modelo }
+const voz = new Cadu({ webgpu: false, aoProgresso: p => console.log(p.rotulo, p.n, p.total) });
+await voz.pronto;                     // { segundos, sr, threads, backend: "wasm" | "webgpu" }
 const r = await voz.falar(texto, {
   velocidade: 1.1,                    // 0.7–1.5
   aoFrase: (i, frase) => {},          // chamada quando a frase i começa a tocar
 });                                   // { primeiroSom, tempoReal, frases, interrompido }
+voz.velocidade = 1.3;                 // muda na hora, inclusive no meio da leitura (retoma a frase atual)
 voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" | "pausado"
 ```
 
 - `falar()` precisa ser chamada a partir de um clique na primeira vez, porque o navegador só libera o áudio depois de um gesto do usuário.
 - A fonemização e a inferência rodam num Web Worker (`cadu-worker.js`), então a página não trava.
-- O texto é lido frase por frase: a 1ª toca enquanto a 2ª é gerada.
+- O texto é lido frase por frase. A 1ª frase é fonemizada sozinha, para o primeiro som sair logo, e o worker gera no máximo 2 frases à frente da que está tocando: mudar a velocidade ou interromper não desperdiça processamento.
+- `webgpu: true` tenta rodar na GPU (baixa ~29 MB a mais de runtime) e, se não der, volta para o WASM. Não é o padrão: o modelo usa operadores int8 que o WebGPU não acelera, então o WASM multithread costuma ser tão rápido quanto.
 - O modelo fica no Cache API depois do 1º download. Se trocar algum arquivo de `public/models` ou `public/vendor`, suba a constante `CACHE` em `cadu-worker.js`, senão o navegador continua usando a cópia antiga.
+- A demo registra `sw.js`, um service worker que adiciona COOP/COEP (→ `crossOriginIsolated` → até 4 threads, mesmo no GitHub Pages) e guarda tudo para funcionar offline. Na 1ª visita a página recarrega uma vez para passar a ser controlada por ele.
 
 ## O que foi otimizado
 
@@ -74,11 +96,11 @@ Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de text
 | int8 em tudo | 19 MB | 0,232 (1,6× a variação natural) |
 | **int8 só em enc_p + flow** | **23 MB** | **0,083 (0,57×)** |
 
-O que mais pesa é manter o **vocoder** em fp32. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Em todas as variantes int8, a duração da fala varia um pouco. Esses números são uma métrica objetiva, mas a escolha final deve ser feita ouvindo: a demo tem um seletor int8/fp32. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread). O ganho dele é só no download. O `fp32` continua disponível com `new Cadu({ modelo: "fp32" })`, para comparar.
+O que mais pesa é manter o **vocoder** em fp32. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só o int8 é publicado; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
 
 ### Threads
 
-O WASM só usa várias threads se a página estiver em `crossOriginIsolated`, o que exige os headers COOP/COEP. Isso é detectado automaticamente: sem os headers, roda com 1 thread, que já é ~8× tempo real. Atenção: o `COEP: require-corp` exige que os recursos de outras origens também mandem CORP/CORS.
+O WASM só usa várias threads se a página estiver em `crossOriginIsolated`, o que exige os headers COOP/COEP. O `sw.js` adiciona esses headers às respostas, então funciona em qualquer hospedagem estática. Sem ele, roda com 1 thread, que já é ~8× tempo real. Atenção: o `COEP: require-corp` exige que os recursos de outras origens também mandem CORP/CORS.
 
 ## Estrutura
 
@@ -86,10 +108,11 @@ O WASM só usa várias threads se a página estiver em `crossOriginIsolated`, o 
 public/
   cadu.js            API (classe Cadu + falar)
   cadu-worker.js     worker: espeak-ng WASM + onnxruntime-web
+  sw.js              service worker: COOP/COEP (multithread) + cache offline
   normalizar.js      normalização pt-BR + divisão em frases (função pura)
   index.html         demo
-  models/            cadu-int8.onnx, cadu-fp32.onnx, cadu.json, MODEL_CARD   (gerados pelo build)
-  vendor/ort/        onnxruntime-web 1.31.1 (WASM)                            (gerado)
+  models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
+  vendor/ort/        onnxruntime-web 1.31.1 (WASM + bundle WebGPU opcional)  (gerado)
   vendor/piper/      piper_phonemize (espeak-ng) só com pt-BR                 (gerado)
 scripts/
   build.sh           prepara tudo
@@ -110,4 +133,3 @@ tests/normalizar.test.mjs
 
 - **onnxruntime com build reduzido**, só com os operadores do modelo. O `.wasm` cairia de 14,9 MB para alguns MB, mas isso exige compilar o ORT com emscripten.
 - **Trocar o espeak-ng (GPL) por um G2P pt-BR próprio em JS**, o que deixaria tudo com licença permissiva.
-- Um **service worker** para funcionar offline e pré-carregar o modelo.

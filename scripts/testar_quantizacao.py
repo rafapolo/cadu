@@ -15,7 +15,7 @@ import numpy as np, onnx, onnxruntime as ort, soundfile as sf
 from onnxruntime.quantization import quantize_dynamic, QuantType
 from piper import PiperVoice
 
-FP32, CFG = "public/models/cadu-fp32.onnx", "public/models/cadu.json"
+FP32, CFG = "build/tmp/cadu-fp32.onnx", "public/models/cadu.json"  # o build.sh baixa o fp32 em build/tmp
 OUT = Path("build/quant"); OUT.mkdir(parents=True, exist_ok=True)
 FRASES = ["Numa manhã de sábado, a feira da praça amanheceu cheia de gente.",
           "Alguém perguntou quanto custava a mexerica, e a vendedora respondeu, rindo: pra você, três reais o quilo!",

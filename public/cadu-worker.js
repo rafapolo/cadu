@@ -1,12 +1,14 @@
 // Worker do cadu: fonemiza (espeak-ng WASM) e gera áudio (onnxruntime-web) fora da thread principal.
-import * as ort from "./vendor/ort/ort.wasm.min.mjs";
 import createPiperPhonemize from "./vendor/piper/piper_phonemize_ptbr.mjs";
 
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
 // suba esta versão, senão o navegador continua usando a cópia antiga.
 const CACHE = "cadu-v1";
-let cfg, sessao, wasmFon, dadosFon, atual = 0;
+// Quantas frases gerar à frente da que está tocando: o resto espera, então mudar a velocidade
+// ou interromper não joga trabalho fora.
+const ADIANTE = 2;
+let ort, cfg, sessao, wasmFon, dadosFon, atual = 0, tocando = 0, acordar = null;
 
 const enviar = (msg, transfer) => postMessage(msg, transfer);
 
@@ -60,33 +62,62 @@ async function gerar(ids, escala) {
   return out.output.data;
 }
 
-async function iniciar({ modelo }) {
-  const t0 = performance.now();
+async function criarSessao(onnx, webgpu) {
+  if (webgpu && self.navigator.gpu) {
+    try {
+      ort = await import("./vendor/ort/ort.webgpu.min.mjs");
+      configurar();
+      return [await ort.InferenceSession.create(onnx, { executionProviders: ["webgpu", "wasm"], graphOptimizationLevel: "all" }), "webgpu"];
+    } catch (e) { console.warn("[cadu] WebGPU indisponível, usando WASM:", e); }
+  }
+  ort = await import("./vendor/ort/ort.wasm.min.mjs");
+  configurar();
+  return [await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }), "wasm"];
+}
+
+function configurar() {
   ort.env.wasm.wasmPaths = base + "vendor/ort/";
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+}
+
+async function iniciar({ webgpu = false }) {
+  const t0 = performance.now();
   const [c, wasm, dados, onnx] = await Promise.all([
     baixar(base + "models/cadu.json", "config"),
     baixar(base + "vendor/piper/piper_phonemize.wasm", "fonemizador"),
     baixar(base + "vendor/piper/piper_phonemize_ptbr.data", "dicionário"),
-    baixar(base + `models/cadu-${modelo}.onnx`, "modelo"),
+    baixar(base + "models/cadu-int8.onnx", "modelo"),
   ]);
   cfg = JSON.parse(new TextDecoder().decode(c));
   wasmFon = await WebAssembly.compile(wasm);
   dadosFon = dados;
-  sessao = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  let backend;
+  [sessao, backend] = await criarSessao(onnx, webgpu);
   await gerar(paraIds((await fonemizar(["Oi."]))[0]), 1); // aquecimento
   enviar({ tipo: "pronto", segundos: (performance.now() - t0) / 1000, sr: cfg.audio.sample_rate,
-    threads: ort.env.wasm.numThreads, modelo });
+    threads: ort.env.wasm.numThreads, backend });
 }
 
-async function falar({ id, frases, velocidade }) {
-  atual = id;
-  const fonemas = await fonemizar(frases);
+// Resolve quando a frase i estiver a até ADIANTE da que toca, ou quando a fala for cancelada.
+const esperarVez = (i, id) => new Promise(ok => {
+  acordar = () => { if (id !== atual || i - tocando <= ADIANTE) { acordar = null; ok(); } };
+});
+
+// Gera a partir da frase `de` (usado para retomar com outra velocidade no meio da fala).
+// A 1ª frase é fonemizada sozinha para o primeiro som sair sem esperar o texto inteiro.
+async function falar({ id, frases, de = 0, velocidade }) {
+  if (id !== atual) return;
+  tocando = de;
+  const primeira = fonemizar([frases[de]]);
+  const resto = de + 1 < frases.length ? primeira.then(() => fonemizar(frases.slice(de + 1))) : null;
   const escala = cfg.inference.length_scale / (velocidade || 1);
-  for (let i = 0; i < frases.length; i++) {
+  for (let i = de; i < frases.length; i++) {
+    if (i - tocando > ADIANTE) await esperarVez(i, id);
+    if (id !== atual) return;
+    const fonemas = i === de ? (await primeira)[0] : (await resto)[i - de - 1];
     if (id !== atual) return;
     const t = performance.now();
-    const pcm = await gerar(paraIds(fonemas[i]), escala);
+    const pcm = await gerar(paraIds(fonemas), escala);
     if (id !== atual) return;
     enviar({ tipo: "audio", id, i, pcm, segundos: (performance.now() - t) / 1000 }, [pcm.buffer]);
   }
@@ -95,8 +126,9 @@ async function falar({ id, frases, velocidade }) {
 
 let fila = Promise.resolve();
 onmessage = ({ data }) => {
-  if (data.tipo === "parar") { atual = -1; return; }
-  if (data.tipo === "falar") atual = data.id; // cancela o anterior imediatamente
+  if (data.tipo === "tocando") { if (data.id === atual) { tocando = data.i; acordar?.(); } return; }
+  if (data.tipo === "parar") { atual = -1; acordar?.(); return; }
+  if (data.tipo === "falar") { atual = data.id; acordar?.(); } // cancela o anterior imediatamente
   const tarefa = data.tipo === "iniciar" ? iniciar : falar;
   fila = fila.then(() => tarefa(data)).catch(e => enviar({ tipo: "erro", id: data.id, mensagem: String(e?.message || e) }));
 };

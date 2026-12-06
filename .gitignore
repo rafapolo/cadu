@@ -1,8 +1,5 @@
-# gerados por scripts/build.sh
+# gerados por scripts/build.sh (os assets de public/ são versionados: o site roda offline, sem CDN)
 build/
-public/models/*.onnx
-public/vendor/ort/
-public/vendor/piper/
 node_modules/
 .DS_Store
 dist/
