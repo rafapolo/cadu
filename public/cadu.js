@@ -44,7 +44,7 @@ export function urlDaFala(texto, base) {
 }
 
 export class Cadu {
-  #worker; #ctx = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
+  #worker; #ctx = null; #an = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
 
   /** @param {{webgpu?: boolean, aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes]
    *  webgpu: tenta a GPU (baixa ~29 MB a mais de runtime); se falhar, cai no WASM. */
@@ -82,6 +82,9 @@ export class Cadu {
     this.#worker.postMessage({ tipo: "falar", id: f.id, frases: f.frases, de: f.tocando, velocidade: v });
   }
 
+  /** AnalyserNode por onde passa toda a fala (para desenhar espectro/forma de onda); null antes do 1º falar(). */
+  get analisador() { return this.#an; }
+
   /**
    * Lê o texto em voz alta, frase por frase (começa a tocar assim que a 1ª frase fica pronta).
    * Resolve quando termina ou é interrompido.
@@ -91,7 +94,12 @@ export class Cadu {
   async falar(texto, { velocidade = this.#velocidade, aoFrase, normalizar: norm = true } = {}) {
     this.parar();
     this.#velocidade = velocidade;
-    this.#ctx ??= new AudioContext();
+    if (!this.#ctx) {
+      this.#ctx = new AudioContext();
+      this.#an = this.#ctx.createAnalyser();
+      this.#an.fftSize = 2048;
+      this.#an.connect(this.#ctx.destination);
+    }
     if (this.#ctx.state === "suspended") await this.#ctx.resume(); // precisa vir de um clique
     await this.pronto;
     const frases = dividirFrases(norm ? normalizar(texto) : texto);
@@ -106,6 +114,13 @@ export class Cadu {
 
   pausar() { if (this.#ctx?.state === "running") return this.#ctx.suspend(); }
   continuar() { if (this.#ctx?.state === "suspended") return this.#ctx.resume(); }
+
+  /** Para e libera o worker (memória do modelo e threads). A instância não pode mais ser usada. */
+  fechar() {
+    this.parar();
+    this.#worker.terminate();
+    this.#ctx?.close();
+  }
 
   parar() {
     const f = this.#fala;
@@ -134,7 +149,7 @@ export class Cadu {
     const buf = ctx.createBuffer(1, m.pcm.length, sr);
     buf.copyToChannel(m.pcm, 0);
     const src = ctx.createBufferSource();
-    src.buffer = buf; src.connect(ctx.destination);
+    src.buffer = buf; src.connect(this.#an);
     f.quando = Math.max(f.quando, ctx.currentTime + 0.02);
     src.start(f.quando);
     f.geracao += m.segundos; f.audio += buf.duration;
