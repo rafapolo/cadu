@@ -133,6 +133,7 @@ public/
   normalizar.js      normalização pt-BR + divisão em frases (função pura)
   audio.js           pausa conforme a pontuação + rampa de 8 ms nas bordas (sem estalos)
   index.html         demo
+  manifest.webmanifest, icon-*.png, sitemap.xml   instalável como app + descoberta por buscadores
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
   vendor/ort/        onnxruntime-web 1.31.1 (WASM)                            (gerado)
   vendor/piper/      piper_phonemize (espeak-ng) só com pt-BR                 (gerado)
