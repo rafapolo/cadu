@@ -2,7 +2,7 @@
 
 Voz pt-BR (Piper, voz **cadu**) rodando 100% no navegador, sem servidor de TTS. Demo: <https://rafapolo.github.io/cadu/>
 
-Link que já fala: <https://rafapolo.github.io/cadu/?fala=Que%20caralhada%20foi%20essa%20com%20emoção?>. O texto depois de `?fala=` preenche a caixa e começa a ser lido assim que o modelo carrega. Se o navegador bloquear o autoplay, o texto só fica na caixa, esperando o ▶ Ler.
+Link que já fala: [▶ "Olá meu povo, eu sou o Cadu e sei ler e falar português-brasileiro com esse sotaque maneiro."](https://rafapolo.github.io/cadu/?fala=Ol%C3%A1%20meu%20povo,%20eu%20sou%20o%20Cadu%20e%20sei%20ler%20e%20falar%20portugu%C3%AAs-brasileiro%20com%20esse%20sotaque%20maneiro.) O texto depois de `?fala=` preenche a caixa e começa a ser lido assim que o modelo carrega. Se o navegador bloquear o autoplay, o texto só fica na caixa, esperando o ▶ Ler.
 
 ## Por que cadu
 
