@@ -134,7 +134,7 @@
     <button id="link" hidden title="Copia um link que abre a página já com este texto">Copiar link</button>
     <label class="vel">Velocidade <input id="vel" type="range" min="0.7" max="1.5" step="0.05" value="1"> <span id="velv">1,00×</span></label>
   </div>
-  <div id="st" role="status">carregando…</div>
+  <div id="st" role="status">carregando 0%</div>
 </main>
 
 <footer>
@@ -158,12 +158,15 @@ function iniciar() {
   voz?.fechar();
   $("ler").disabled = true;
   const t0 = performance.now(), mb = {};
-  // Progresso somado de todos os arquivos: "baixando 12,3 / 24,1 MB (51%)". Sem content-length, só os MB.
+  // "carregando 51% · 12,3 / 24,1 MB" somando todos os arquivos (do cache também: aí vai direto a 100%);
+  // o % só aparece quando o tamanho de todos já é conhecido. Depois, "preparando a voz…" até ficar pronta.
   voz = new Cadu({ aoProgresso: p => {
+    if (p.etapa === "preparando") return st("carregando 100% · preparando a voz…");
     mb[p.rotulo] = p;
     const xs = Object.values(mb), n = xs.reduce((s, x) => s + x.n, 0), total = xs.reduce((s, x) => s + x.total, 0);
     const f = v => (v / 1e6).toFixed(1).replace(".", ",");
-    st(total && xs.every(x => x.total) ? `baixando ${f(n)} / ${f(total)} MB (${Math.min(100, Math.round(n / total * 100))}%)` : `baixando ${f(n)} MB`);
+    const conhecido = xs.length === p.arquivos && xs.every(x => x.total);
+    st(conhecido ? `carregando ${Math.min(100, Math.floor(n / total * 100))}% · ${f(n)} / ${f(total)} MB` : `carregando… ${f(n)} MB`);
   } });
   window.voz = voz;
   voz.pronto.then(i => {

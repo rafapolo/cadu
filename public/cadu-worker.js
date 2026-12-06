@@ -6,7 +6,8 @@ import { suavizar } from "./audio.js";
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
 // suba esta versão, senão o navegador continua usando a cópia antiga.
-const CACHE = "cadu-v1";
+const CACHE = "cadu-v2";
+caches.keys().then(ks => ks.filter(k => /^cadu-v\d+$/.test(k) && k !== CACHE).forEach(k => caches.delete(k))).catch(() => {});
 // Quantas frases gerar à frente da que está tocando: o resto espera, então mudar a velocidade
 // ou interromper não joga trabalho fora.
 const ADIANTE = 2;
@@ -14,25 +15,40 @@ let cfg, sessao, wasmFon, dadosFon, atual = 0, tocando = 0, acordar = null;
 
 const enviar = (msg, transfer) => postMessage(msg, transfer);
 
-async function baixar(url, rotulo) {
-  let cache = null;
-  try { cache = await caches.open(CACHE); const r = await cache.match(url); if (r) return await r.arrayBuffer(); } catch {}
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`);
-  const total = +r.headers.get("content-length") || 0, leitor = r.body.getReader(), partes = [];
-  enviar({ tipo: "progresso", rotulo, n: 0, total }); // tamanho de cada arquivo logo no início: o % não pula
-  let n = 0, ultimo = 0;
-  for (;;) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    partes.push(value); n += value.length;
-    if (n - ultimo > 512 * 1024) { ultimo = n; enviar({ tipo: "progresso", rotulo, n, total }); }
-  }
-  enviar({ tipo: "progresso", rotulo, n, total: total || n });
-  const buf = new Uint8Array(n); let o = 0;
-  for (const p of partes) { buf.set(p, o); o += p.length; }
-  try { cache && await cache.put(url, new Response(buf)); } catch {}
-  return buf.buffer;
+// Arquivos baixados no início, todos com progresso. O .wasm do onnxruntime entra aqui (e vai por
+// wasmBinary) para o % cobrir o carregamento inteiro e ele também ficar no Cache API.
+const ARQUIVOS = [
+  ["models/cadu.json", "config"],
+  ["vendor/piper/piper_phonemize.wasm", "fonemizador"],
+  ["vendor/piper/piper_phonemize_ptbr.data", "dicionário"],
+  ["vendor/ort/ort-wasm-simd-threaded.wasm", "runtime"],
+  ["models/cadu-int8.onnx", "modelo"],
+];
+const progresso = (rotulo, n, total) => enviar({ tipo: "progresso", etapa: "baixando", rotulo, n, total, arquivos: ARQUIVOS.length });
+
+// Abre o arquivo (Cache API ou rede) e já devolve o tamanho; o corpo é lido depois, com progresso.
+// Assim todos os tamanhos são conhecidos antes de baixar e o % é do total desde o início.
+async function abrir(url, rotulo) {
+  let cache = null, r = null, doCache = false;
+  try { cache = await caches.open(CACHE); r = await cache.match(url); doCache = !!r; } catch {}
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`); }
+  const total = +r.headers.get("content-length") || 0;
+  const ler = async () => {
+    const leitor = r.body.getReader(), partes = [];
+    let n = 0, ultimo = 0;
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      partes.push(value); n += value.length;
+      if (n - ultimo > 512 * 1024) { ultimo = n; progresso(rotulo, n, total); }
+    }
+    progresso(rotulo, n, total || n);
+    const buf = new Uint8Array(n); let o = 0;
+    for (const p of partes) { buf.set(p, o); o += p.length; }
+    if (!doCache) try { cache && await cache.put(url, new Response(buf, { headers: { "content-length": String(n) } })); } catch {}
+    return buf.buffer;
+  };
+  return { rotulo, total, ler };
 }
 
 // Uma instância do fonemizador por lote de frases; o .wasm e o .data são baixados/compilados só uma vez.
@@ -70,12 +86,11 @@ async function iniciar() {
   const t0 = performance.now();
   ort.env.wasm.wasmPaths = base + "vendor/ort/";
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-  const [c, wasm, dados, onnx] = await Promise.all([
-    baixar(base + "models/cadu.json", "config"),
-    baixar(base + "vendor/piper/piper_phonemize.wasm", "fonemizador"),
-    baixar(base + "vendor/piper/piper_phonemize_ptbr.data", "dicionário"),
-    baixar(base + "models/cadu-int8.onnx", "modelo"),
-  ]);
+  const abertos = await Promise.all(ARQUIVOS.map(([p, rotulo]) => abrir(base + p, rotulo)));
+  for (const a of abertos) progresso(a.rotulo, 0, a.total);
+  const [c, wasm, dados, ortWasm, onnx] = await Promise.all(abertos.map(a => a.ler()));
+  enviar({ tipo: "progresso", etapa: "preparando" });
+  ort.env.wasm.wasmBinary = ortWasm;
   cfg = JSON.parse(new TextDecoder().decode(c));
   wasmFon = await WebAssembly.compile(wasm);
   dadosFon = dados;
