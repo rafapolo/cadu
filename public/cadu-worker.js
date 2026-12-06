@@ -2,6 +2,7 @@
 import * as ort from "./vendor/ort/ort.wasm.min.mjs";
 import createPiperPhonemize from "./vendor/piper/piper_phonemize_ptbr.mjs";
 import { suavizar } from "./audio.js";
+import { ARQUIVOS, TOTAL } from "./arquivos.js";
 
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
@@ -15,40 +16,37 @@ let cfg, sessao, wasmFon, dadosFon, atual = 0, tocando = 0, acordar = null;
 
 const enviar = (msg, transfer) => postMessage(msg, transfer);
 
-// Arquivos baixados no início, todos com progresso. O .wasm do onnxruntime entra aqui (e vai por
-// wasmBinary) para o % cobrir o carregamento inteiro e ele também ficar no Cache API.
-const ARQUIVOS = [
-  ["models/cadu.json", "config"],
-  ["vendor/piper/piper_phonemize.wasm", "fonemizador"],
-  ["vendor/piper/piper_phonemize_ptbr.data", "dicionário"],
-  ["vendor/ort/ort-wasm-simd-threaded.wasm", "runtime"],
-  ["models/cadu-int8.onnx", "modelo"],
-];
-const progresso = (rotulo, n, total) => enviar({ tipo: "progresso", etapa: "baixando", rotulo, n, total, arquivos: ARQUIVOS.length });
+// Progresso do carregamento inteiro, em fração de 0 a 1 com marcos: baixar/ler os ARQUIVOS (bytes reais,
+// 0 → BAIXAR) e depois as etapas sem progresso próprio (compilar, criar a sessão, aquecer), cada uma com
+// o trecho [de, ate] e a duração esperada em ms, para a página avançar o % suavemente enquanto espera.
+let BAIXAR = 0.55; // fração do % para os arquivos; vindo todos do cache, quase tudo é preparo (ver iniciar)
+let carregado = 0, avisado = 0;
+function somar(bytes) {
+  carregado += bytes;
+  if (carregado - avisado >= 256 * 1024 || carregado >= TOTAL) {
+    avisado = carregado;
+    const n = Math.min(carregado, TOTAL);
+    enviar({ tipo: "progresso", etapa: "baixando", n, total: TOTAL, de: BAIXAR * n / TOTAL, ate: BAIXAR * n / TOTAL, ms: 0 });
+  }
+}
+const etapa = (etapa, de, ate, ms) => enviar({ tipo: "progresso", etapa, de, ate, ms });
 
-// Abre o arquivo (Cache API ou rede) e já devolve o tamanho; o corpo é lido depois, com progresso.
-// Assim todos os tamanhos são conhecidos antes de baixar e o % é do total desde o início.
-async function abrir(url, rotulo) {
+async function baixar({ caminho }) {
+  const url = base + caminho;
   let cache = null, r = null, doCache = false;
   try { cache = await caches.open(CACHE); r = await cache.match(url); doCache = !!r; } catch {}
   if (!r) { r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`); }
-  const total = +r.headers.get("content-length") || 0;
-  const ler = async () => {
-    const leitor = r.body.getReader(), partes = [];
-    let n = 0, ultimo = 0;
-    for (;;) {
-      const { done, value } = await leitor.read();
-      if (done) break;
-      partes.push(value); n += value.length;
-      if (n - ultimo > 512 * 1024) { ultimo = n; progresso(rotulo, n, total); }
-    }
-    progresso(rotulo, n, total || n);
-    const buf = new Uint8Array(n); let o = 0;
-    for (const p of partes) { buf.set(p, o); o += p.length; }
-    if (!doCache) try { cache && await cache.put(url, new Response(buf, { headers: { "content-length": String(n) } })); } catch {}
-    return buf.buffer;
-  };
-  return { rotulo, total, ler };
+  const leitor = r.body.getReader(), partes = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    partes.push(value); n += value.length; somar(value.length);
+  }
+  const buf = new Uint8Array(n); let o = 0;
+  for (const p of partes) { buf.set(p, o); o += p.length; }
+  if (!doCache) try { cache && await cache.put(url, new Response(buf)); } catch {}
+  return buf.buffer;
 }
 
 // Uma instância do fonemizador por lote de frases; o .wasm e o .data são baixados/compilados só uma vez.
@@ -83,21 +81,32 @@ async function gerar(ids, escala) {
 }
 
 async function iniciar() {
-  const t0 = performance.now();
+  const t0 = performance.now(), tempos = {};
+  const marcar = nome => { tempos[nome] = Math.round(performance.now() - t0 - Object.values(tempos).reduce((s, v) => s + v, 0)); };
   ort.env.wasm.wasmPaths = base + "vendor/ort/";
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-  const abertos = await Promise.all(ARQUIVOS.map(([p, rotulo]) => abrir(base + p, rotulo)));
-  for (const a of abertos) progresso(a.rotulo, 0, a.total);
-  const [c, wasm, dados, ortWasm, onnx] = await Promise.all(abertos.map(a => a.ler()));
-  enviar({ tipo: "progresso", etapa: "preparando" });
-  ort.env.wasm.wasmBinary = ortWasm;
+  try {
+    const cache = await caches.open(CACHE);
+    if ((await Promise.all(ARQUIVOS.map(a => cache.match(base + a.caminho)))).every(Boolean)) BAIXAR = 0.15;
+  } catch {}
+  enviar({ tipo: "progresso", etapa: "baixando", n: 0, total: TOTAL, de: 0, ate: 0, ms: 0 });
+  const [c, wasm, dados, ortWasm, onnx] = await Promise.all(ARQUIVOS.map(baixar));
+  marcar("arquivos");
   cfg = JSON.parse(new TextDecoder().decode(c));
-  wasmFon = await WebAssembly.compile(wasm);
   dadosFon = dados;
-  sessao = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  ort.env.wasm.wasmBinary = ortWasm;
+  // o fonemizador compila em paralelo com a sessão do modelo, que é a etapa mais demorada
+  etapa("preparando", BAIXAR, 0.93, 900);
+  [wasmFon, sessao] = await Promise.all([
+    WebAssembly.compile(wasm),
+    ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
+  ]);
+  marcar("sessao");
+  etapa("aquecendo", 0.93, 1, 250);
   await gerar(paraIds((await fonemizar(["Oi."]))[0]), 1); // aquecimento
+  marcar("aquecimento");
   enviar({ tipo: "pronto", segundos: (performance.now() - t0) / 1000, sr: cfg.audio.sample_rate,
-    threads: ort.env.wasm.numThreads });
+    threads: ort.env.wasm.numThreads, tempos });
 }
 
 // Resolve quando a frase i estiver a até ADIANTE da que toca, ou quando a fala for cancelada.

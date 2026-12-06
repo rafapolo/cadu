@@ -46,7 +46,8 @@ export function urlDaFala(texto, base) {
 export class Cadu {
   #worker; #ctx = null; #an = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
 
-  /** @param {{aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes] */
+  /** @param {{aoProgresso?: (p:{etapa:"baixando"|"preparando", n?:number, total?:number})=>void}} [opcoes]
+   *  aoProgresso: bytes carregados de todos os arquivos (n de total) e depois a etapa "preparando". */
   constructor({ aoProgresso } = {}) {
     this.info = null;
     this.pronto = new Promise((ok, erro) => {

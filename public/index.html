@@ -157,17 +157,25 @@ let voz, it = 0;
 function iniciar() {
   voz?.fechar();
   $("ler").disabled = true;
-  const t0 = performance.now(), mb = {};
-  // "carregando 51% · 12,3 / 24,1 MB" somando todos os arquivos (do cache também: aí vai direto a 100%);
-  // o % só aparece quando o tamanho de todos já é conhecido. Depois, "preparando a voz…" até ficar pronta.
+  const t0 = performance.now();
+  // "carregando 51%": o worker manda marcos (fração [de, ate] + duração esperada); aqui o número anda
+  // sozinho, suave, dentro do marco atual. Nunca pula nem volta, e só chega a 100% quando está pronta.
+  const f = v => (v / 1e6).toFixed(1).replace(".", ",");
+  const ROTULO = { baixando: "", preparando: " · preparando a voz", aquecendo: " · aquecendo" };
+  let marco = { de: 0, ate: 0, ms: 0, desde: performance.now(), etapa: "baixando" }, mostrado = 0, detalhe = "", animando = 0;
+  const passo = () => {
+    const t = (performance.now() - marco.desde) / (marco.ms || 1);
+    const alvo = marco.ms ? marco.de + (marco.ate - marco.de) * (1 - Math.exp(-2.5 * t)) : marco.ate;
+    mostrado = Math.max(mostrado, mostrado + (alvo - mostrado) * 0.2);
+    st(`carregando ${Math.min(99, Math.floor(mostrado * 100))}%${detalhe}`);
+    animando = requestAnimationFrame(passo);
+  };
   voz = new Cadu({ aoProgresso: p => {
-    if (p.etapa === "preparando") return st("carregando 100% · preparando a voz…");
-    mb[p.rotulo] = p;
-    const xs = Object.values(mb), n = xs.reduce((s, x) => s + x.n, 0), total = xs.reduce((s, x) => s + x.total, 0);
-    const f = v => (v / 1e6).toFixed(1).replace(".", ",");
-    const conhecido = xs.length === p.arquivos && xs.every(x => x.total);
-    st(conhecido ? `carregando ${Math.min(100, Math.floor(n / total * 100))}% · ${f(n)} / ${f(total)} MB` : `carregando… ${f(n)} MB`);
+    marco = { ...p, desde: performance.now() };
+    detalhe = p.etapa === "baixando" ? (p.n ? ` · ${f(p.n)} / ${f(p.total)} MB` : "") : ROTULO[p.etapa] ?? "";
+    animando ||= requestAnimationFrame(passo);
   } });
+  voz.pronto.finally(() => { cancelAnimationFrame(animando); });
   window.voz = voz;
   voz.pronto.then(i => {
     st(`pronto · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false;

@@ -76,7 +76,7 @@ Comparado com a versão servida, há três diferenças. Ele roda na thread princ
 ```js
 import { Cadu, falar, normalizar, dividirFrases } from "./cadu.js";
 
-const voz = new Cadu({ aoProgresso: p => console.log(p.rotulo, p.n, p.total) });
+const voz = new Cadu({ aoProgresso: p => console.log(p.etapa, p.n, p.total) });
 await voz.pronto;                     // { segundos, sr, threads }
 const r = await voz.falar(texto, {
   velocidade: 1.1,                    // 0.7–1.5
