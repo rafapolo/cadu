@@ -14,19 +14,33 @@ import { normalizar, dividirFrases } from "./normalizar.js";
 import { pausaApos } from "./audio.js";
 export { normalizar, dividirFrases };
 
-/** Texto de `?fala=` numa query string. Pega o resto inteiro da URL, para o texto poder ter "&" e "?";
- *  "+" vira espaço e um "%" solto não quebra (fica como veio). */
+/** Texto de uma query string. Aceita as duas formas:
+ *  - `?b64=<base64url do UTF-8>`: a gerada pelo botão de link (curta, sem caracteres a escapar);
+ *  - `?fala=<texto>`: legível; pega o resto inteiro da URL, para o texto poder ter "&" e "?",
+ *    "+" vira espaço e um "%" solto não quebra (fica como veio).
+ *  Base64 inválido conta como ausente. */
 export function textoDaUrl(search) {
-  const m = search.match(/[?&]fala=(.*)$/s);
-  if (!m) return "";
-  const t = m[1].replace(/\+/g, " ");
+  const i = search.search(/[?&]fala=/);
+  const b = (i < 0 ? search : search.slice(0, i)).match(/[?&]b64=([A-Za-z0-9_-]+)/);
+  if (b) {
+    try {
+      const s = b[1].replace(/-/g, "+").replace(/_/g, "/");
+      const bin = atob(s + "=".repeat(-s.length & 3));
+      return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0))).trim();
+    } catch { if (i < 0) return ""; }
+  }
+  if (i < 0) return "";
+  const t = search.slice(i + 6).replace(/\+/g, " ");
   try { return decodeURIComponent(t).trim(); } catch { return t.trim(); }
 }
 
-/** Link para a página `base` (sem query/hash) que já fala `texto`; inverso de textoDaUrl. */
+/** Link para a página `base` (sem query/hash antigos) que já fala `texto`, em base64url. */
 export function urlDaFala(texto, base) {
   const u = new URL(base);
-  return u.origin + u.pathname + "?fala=" + encodeURIComponent(texto);
+  let bin = "";
+  for (const byte of new TextEncoder().encode(texto)) bin += String.fromCharCode(byte);
+  const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return u.origin + u.pathname + "?b64=" + b64;
 }
 
 export class Cadu {

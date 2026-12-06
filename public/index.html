@@ -75,7 +75,7 @@ function iniciar() {
             .catch(e => st("erro: " + e.message, "err"));
 }
 
-// ?fala=texto → preenche e já fala.
+// ?fala=texto ou ?b64=base64url → preenche e já fala.
 const falaDaUrl = textoDaUrl(location.search);
 if (falaDaUrl) $("texto").value = falaDaUrl;
 let falouUrl = false;
@@ -113,7 +113,7 @@ $("ler").onclick = async () => {
   else { await voz.continuar(); $("ler").textContent = "⏸ Pausar"; }
 };
 $("sortear").onclick = () => { voz.parar(); it = (it + 1) % TEXTOS.length; $("texto").value = TEXTOS[it]; mudouTexto(); };
-// Botão de link aparece quando o texto muda; copia ?fala=… e deixa a barra de endereço igual.
+// Botão de link aparece quando o texto muda; copia ?b64=… e deixa a barra de endereço igual.
 const textoInicial = $("texto").value;
 function mudouTexto() {
   $("link").hidden = !$("texto").value.trim() || $("texto").value === textoInicial;

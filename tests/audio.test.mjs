@@ -37,14 +37,20 @@ const urls = [
   ["?fala=", ""],
   ["?outra=coisa", ""],
   ["", ""],
+  [`?b64=${Buffer.from("Olá meu povo, sotaque maneiro!").toString("base64url")}`, "Olá meu povo, sotaque maneiro!"],
+  [`?v=2&b64=${Buffer.from("isso & aquilo? 1+1").toString("base64url")}`, "isso & aquilo? 1+1"],
+  ["?b64=%%%", ""],
+  ["?b64=_w", ""], // bytes que não são UTF-8 válido
+  ["?b64=_w&fala=texto de reserva", "texto de reserva"],
 ];
 for (const [search, esperado] of urls)
   test(`textoDaUrl: ${JSON.stringify(search)}`, () => assert.equal(textoDaUrl(search), esperado));
 
-test("urlDaFala: ida e volta com textoDaUrl, descartando query e hash antigos", () => {
-  for (const texto of ["Olá meu povo!", "1 + 1 = 2 & 50% off? #sim", "linha 1\nlinha 2", "R$ 3,50 às 14h30."]) {
+test("urlDaFala: gera ?b64= e faz ida e volta com textoDaUrl, descartando query e hash antigos", () => {
+  for (const texto of ["Olá meu povo!", "1 + 1 = 2 & 50% off? #sim", "linha 1\nlinha 2", "R$ 3,50 às 14h30.", "emoji 🎤 ok"]) {
     const url = urlDaFala(texto, "https://rafapolo.github.io/cadu/?fala=velho&x=1#ancora");
-    assert.ok(url.startsWith("https://rafapolo.github.io/cadu/?fala="));
+    assert.match(url, /^https:\/\/rafapolo\.github\.io\/cadu\/\?b64=[A-Za-z0-9_-]+$/);
+    assert.equal(url.split("b64=")[1], Buffer.from(texto).toString("base64url"));
     assert.equal(textoDaUrl(new URL(url).search), texto);
   }
 });

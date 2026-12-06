@@ -2,7 +2,7 @@
 
 Voz pt-BR (Piper, voz **cadu**) rodando 100% no navegador, sem servidor de TTS. Demo: <https://rafapolo.github.io/cadu/>
 
-Link que já fala: [▶ "Olá meu povo, eu sou o Cadu e sei ler e falar português-brasileiro com esse sotaque maneiro."](https://rafapolo.github.io/cadu/?fala=Ol%C3%A1%20meu%20povo,%20eu%20sou%20o%20Cadu%20e%20sei%20ler%20e%20falar%20portugu%C3%AAs-brasileiro%20com%20esse%20sotaque%20maneiro.) O texto depois de `?fala=` preenche a caixa e começa a ser lido assim que o modelo carrega. Se o navegador bloquear o autoplay, o texto só fica na caixa, esperando o ▶ Ler.
+Link que já fala: [▶ "Olá meu povo, eu sou o Cadu e sei ler e falar português-brasileiro com esse sotaque maneiro."](https://rafapolo.github.io/cadu/?fala=Ol%C3%A1%20meu%20povo,%20eu%20sou%20o%20Cadu%20e%20sei%20ler%20e%20falar%20portugu%C3%AAs-brasileiro%20com%20esse%20sotaque%20maneiro.) Funcionam duas formas: `?fala=<texto>`, legível e fácil de escrever à mão, e `?b64=<base64url>`, que é a gerada pelo botão 🔗 Copiar link e não precisa escapar nenhum caractere. O texto preenche a caixa e começa a ser lido assim que o modelo carrega. Se o navegador bloquear o autoplay, o texto só fica na caixa, esperando o ▶ Ler.
 
 ## Por que cadu
 
@@ -53,7 +53,7 @@ Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para 
 bash scripts/build.sh                    # baixa modelo, onnxruntime-web e fonemizador; quantiza; enxuga o espeak
 python3 scripts/servir.py                # http://localhost:8931
 python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service worker já faz isso sozinho)
-npm test                                 # normalizador, pausas/rampas, ?fala= e o CLI de ponta a ponta (~6 s)
+npm test                                 # normalizador, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
 ```
 
 O build precisa de `curl`, `python3` e `uv`.
@@ -143,7 +143,7 @@ scripts/
   testar_quantizacao.py  comparação fp32 × int8 (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
 bin/cadu.mjs         CLI (fala ou grava MP3)
-tests/               normalizar, audio (+ ?fala=), cli
+tests/               normalizar, audio (+ links ?fala=/?b64=), cli
 .github/workflows/pages.yml  testa e publica public/ no GitHub Pages (só quando o site/código muda)
 ```
 
