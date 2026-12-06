@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np, onnx, onnxruntime as ort, soundfile as sf
 from onnxruntime.quantization import quantize_dynamic, QuantType
 from piper import PiperVoice
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from quantizar import guardar_em_fp16
 
 FP32, CFG = "build/tmp/cadu-fp32.onnx", "public/models/cadu.json"  # o build.sh baixa o fp32 em build/tmp
 OUT = Path("build/quant"); OUT.mkdir(parents=True, exist_ok=True)
@@ -26,7 +28,8 @@ nos = lambda *pre: [n.name for n in m.graph.node if n.name.startswith(pre)]
 VARIANTES = {
     "int8 em tudo": dict(),
     "int8 sem dp": dict(nodes_to_exclude=nos("/dp/")),
-    "int8 só enc_p+flow (build)": dict(nodes_to_exclude=nos("/dp/", "/dec/"), per_channel=True),
+    "int8 só enc_p+flow": dict(nodes_to_exclude=nos("/dp/", "/dec/"), per_channel=True),
+    "int8 só enc_p+flow, resto fp16 (build)": dict(nodes_to_exclude=nos("/dp/", "/dec/"), per_channel=True),
 }
 
 voz = PiperVoice.load(FP32, config_path=CFG)
@@ -62,8 +65,9 @@ print(f"{'fp32 com ruído (variação natural)':34} {os.path.getsize(FP32)/1e6:5
 sf.write(OUT / "fp32.wav", np.concatenate([gerar(ref, i, 0.5, 0.333) for i in ids]), 22050)
 
 for nome, kw in VARIANTES.items():
-    p = OUT / (nome.split(" (")[0].replace(" ", "_").replace("+", "_") + ".onnx")
+    p = OUT / (nome.split(" (")[0].replace(" ", "_").replace("+", "_").replace(",", "") + ".onnx")
     quantize_dynamic(FP32, str(p), weight_type=QuantType.QUInt8, op_types_to_quantize=["MatMul", "Conv"], **kw)
+    if "fp16" in nome: q = onnx.load(str(p)); guardar_em_fp16(q); onnx.save(q, str(p))
     s = ort.InferenceSession(str(p), opts, providers=["CPUExecutionProvider"])
     d = np.mean([dtw(mel(gerar(s, i)), r) for i, r in zip(ids, R)])
     print(f"{nome:34} {p.stat().st_size/1e6:5.1f} MB  dist={d:.3f}  ({d/base:.2f}× a variação natural)")

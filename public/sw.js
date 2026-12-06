@@ -4,7 +4,7 @@
 // - guarda tudo no Cache API → funciona offline depois da 1ª visita.
 // Arquivos pesados (.onnx/.wasm/.data) vêm do cache primeiro; o resto vem da rede primeiro,
 // para que uma nova versão do site apareça sem precisar limpar o cache.
-const CACHE = "cadu-sw-v1";
+const CACHE = "cadu-sw-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil((async () => {

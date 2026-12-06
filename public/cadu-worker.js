@@ -7,7 +7,7 @@ import { ARQUIVOS, TOTAL } from "./arquivos.js";
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
 // suba esta versão, senão o navegador continua usando a cópia antiga.
-const CACHE = "cadu-v2";
+const CACHE = "cadu-v3";
 caches.keys().then(ks => ks.filter(k => /^cadu-v\d+$/.test(k) && k !== CACHE).forEach(k => caches.delete(k))).catch(() => {});
 // Quantas frases gerar à frente da que está tocando: o resto espera, então mudar a velocidade
 // ou interromper não joga trabalho fora.

@@ -60,14 +60,14 @@ Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) est
 
 ## Sem servidor (duplo clique)
 
-`python3 scripts/build_arquivo.py`, que o `build.sh` já roda no final, gera **`dist/cadu.html`**: um arquivo único de 53 MB que abre via `file://` e funciona offline. O modelo, o onnxruntime e o fonemizador vão embutidos em base64.
+`python3 scripts/build_arquivo.py`, que o `build.sh` já roda no final, gera **`dist/cadu.html`**: um arquivo único de 47 MB que abre via `file://` e funciona offline. O modelo, o onnxruntime e o fonemizador vão embutidos em base64.
 
 Comparado com a versão servida, há três diferenças. Ele roda na thread principal, porque `file://` bloqueia worker em módulo. Usa só 1 thread, ~8× tempo real, já que não há `crossOriginIsolated`. E não tem cache: tudo carrega da memória a cada abertura, em ~1,3 s.
 
 | | `public/` com servidor estático | `dist/cadu.html` |
 |---|---|---|
 | Precisa de servidor | estático, qualquer um, sem backend de TTS | não |
-| Download | ~21,5 MB (brotli), cacheado | 53 MB, um arquivo |
+| Download | ~18,5 MB (gzip), cacheado | 47 MB, um arquivo |
 | Worker / threads | sim / até 4 (COOP/COEP via service worker) | não / 1 |
 | 1º som (M4) | 0,2–0,3 s | ~0,5 s |
 
@@ -96,10 +96,10 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 
 | | antes (página do Desktop) | agora |
 |---|---|---|
-| Modelo | fp32, 63 MB | **int8, 23 MB** (brotli 18 MB) |
+| Modelo | fp32, 63 MB | **int8 + fp16, 18,8 MB** (gzip 14,1 MB) |
 | Fonemizador espeak-ng | 18,1 MB (≈100 línguas) | **0,74 MB** (só pt-BR, fonemas idênticos) |
-| onnxruntime-web | 1.18, CDN | 1.31.1 local, só backend WASM (14,9 MB, brotli 2,8 MB) |
-| **Download total (brotli)** | ~80 MB | **~21,5 MB** |
+| onnxruntime-web | 1.18, CDN | 1.31.1 local, só backend WASM (14,9 MB, gzip 3,9 MB) |
+| **Download total (gzip)** | ~80 MB | **~18,5 MB** (35 MB descomprimido) |
 | Thread principal | inferência travava a UI | Web Worker |
 | Fonemizador | baixado e recompilado por frase | compilado 1×, uma instância por texto |
 | 1º som (M4, 1 thread) | 0,59 s | 0,39–0,49 s |
@@ -108,15 +108,16 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 
 ### Quantização
 
-Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de texto (`enc_p`) e no `flow`**. O vocoder (`dec`) e o preditor de duração (`dp`) ficam em fp32.
+Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de texto (`enc_p`) e no `flow`**. O vocoder (`dec`) e o preditor de duração (`dp`) ficam fora do int8: os pesos deles são guardados em fp16, com um `Cast` para fp32 no grafo, então a conta continua em fp32 e só o arquivo encolhe.
 
 | variante | tamanho | distância ao fp32 (mel + DTW) |
 |---|---|---|
 | variação natural (fp32 vs fp32 com ruído) | 63 MB | 0,144 (referência) |
 | int8 em tudo | 19 MB | 0,232 (1,6× a variação natural) |
-| **int8 só em enc_p + flow** | **23 MB** | **0,083 (0,57×)** |
+| int8 só em enc_p + flow, resto fp32 | 23,3 MB | 0,083 (0,57×) |
+| **int8 só em enc_p + flow, resto guardado em fp16** | **18,8 MB** | **0,080 (0,55×)** |
 
-O que mais pesa é manter o **vocoder** em fp32. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só o int8 é publicado; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
+O que mais pesa é manter o **vocoder** em fp32. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Guardar dec e dp em fp16 tira 4,5 MB (4,2 MB com gzip) sem mudar a distância. Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só o int8 é publicado; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
 
 ### Threads
 
@@ -137,7 +138,7 @@ public/
   vendor/piper/      piper_phonemize (espeak-ng) só com pt-BR                 (gerado)
 scripts/
   build.sh           prepara tudo
-  quantizar.py       int8 em enc_p + flow
+  quantizar.py       int8 em enc_p + flow, resto guardado em fp16
   enxugar_espeak.py  reempacota o .data do emscripten só com pt-BR
   testar_quantizacao.py  comparação fp32 × int8 (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
