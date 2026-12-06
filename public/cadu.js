@@ -48,18 +48,29 @@ export class Cadu {
 
   /** @param {{aoProgresso?: (p:{rotulo:string,n:number,total:number})=>void}} [opcoes] */
   constructor({ aoProgresso } = {}) {
-    this.#worker = new Worker(new URL("./cadu-worker.js", import.meta.url), { type: "module" });
     this.info = null;
     this.pronto = new Promise((ok, erro) => {
-      this.#worker.onmessage = ({ data: m }) => {
-        if (m.tipo === "progresso") aoProgresso?.(m);
-        else if (m.tipo === "pronto") { this.info = m; ok(m); }
-        else if (m.tipo === "erro" && !this.info) erro(new Error(m.mensagem));
-        else this.#mensagem(m);
+      // O WebKit às vezes falha ao subir o worker logo depois de outro (recarregar a página): a memória
+      // WASM compartilhada do anterior ainda não foi liberada. Tenta de novo, com espera crescente.
+      const criar = tentativa => {
+        this.#worker = new Worker(new URL("./cadu-worker.js", import.meta.url), { type: "module" });
+        this.#worker.onmessage = ({ data: m }) => {
+          if (m.tipo === "progresso") aoProgresso?.(m);
+          else if (m.tipo === "pronto") { this.info = m; ok(m); }
+          else if (m.tipo === "erro" && !this.info) erro(new Error(m.mensagem));
+          else this.#mensagem(m);
+        };
+        this.#worker.onerror = e => {
+          if (this.info) return;
+          this.#worker.terminate();
+          if (tentativa < 3) setTimeout(() => criar(tentativa + 1), 300 * (tentativa + 1));
+          else erro(new Error(e.message || "falha ao iniciar o worker"));
+        };
+        this.#worker.postMessage({ tipo: "iniciar" });
       };
-      this.#worker.onerror = e => erro(new Error(e.message || "falha ao iniciar o worker"));
+      criar(0);
     });
-    this.#worker.postMessage({ tipo: "iniciar" });
+    addEventListener("pagehide", () => this.#worker.terminate()); // libera memória e threads ao sair/recarregar
   }
 
   get estado() {
