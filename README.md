@@ -2,7 +2,7 @@
 
 Voz pt-BR (Piper, voz **cadu**) rodando 100% no navegador, sem servidor de TTS. Demo: <https://rafapolo.github.io/cadu/>
 
-Link que já fala: <https://rafapolo.github.io/cadu/?fala=Que%20caralhada%20foi%20essa%20com%20emoção?>. O texto depois de `?fala=` preenche a caixa e começa a ser lido assim que o modelo carrega. Se o navegador bloquear o autoplay, a leitura começa no primeiro clique ou tecla em qualquer lugar da página.
+Link que já fala: <https://rafapolo.github.io/cadu/?fala=Que%20caralhada%20foi%20essa%20com%20emoção?>. O texto depois de `?fala=` preenche a caixa e começa a ser lido assim que o modelo carrega. Se o navegador bloquear o autoplay, o texto só fica na caixa, esperando o ▶ Ler.
 
 ## Por que cadu
 

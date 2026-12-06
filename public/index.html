@@ -84,18 +84,11 @@ if (falaDaUrl) $("texto").value = falaDaUrl;
 let falouUrl = false;
 
 // O navegador só libera áudio depois de um gesto do usuário, a menos que o site já tenha permissão
-// de autoplay. Se estiver bloqueado, o 1º clique ou tecla em qualquer lugar da página dispara a fala.
+// de autoplay. Se estiver bloqueado, o texto só fica preenchido na caixa, esperando o ▶ Ler.
 function falarDaUrl() {
   const teste = new AudioContext(), liberado = teste.state === "running";
   teste.close();
-  if (liberado) return ler();
-  st("toque em qualquer lugar da página para ouvir", "ok");
-  const disparar = e => {
-    e.preventDefault(); e.stopPropagation();
-    for (const t of ["click", "keydown"]) removeEventListener(t, disparar, true);
-    ler();
-  };
-  for (const t of ["click", "keydown"]) addEventListener(t, disparar, true);
+  if (liberado) ler();
 }
 
 function modo(lendo, frases = []) {
