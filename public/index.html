@@ -46,7 +46,7 @@
     <label id="gpuL" hidden><input id="gpu" type="checkbox"> GPU (WebGPU, +29 MB)</label>
   </div>
   <div id="st">carregando…</div>
-  <p class="nota">Uso: <code>import { falar } from "./cadu.js"; falar("Olá!")</code> · Modelo: <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR/cadu/medium" target="_blank">rhasspy/piper-voices · cadu</a> (dados CC0) · Fonemizador: espeak-ng (GPL-3).</p>
+  <p class="nota">Código: <a href="https://github.com/rafapolo/cadu" target="_blank">github.com/rafapolo/cadu</a> · Uso: <code>import { falar } from "./cadu.js"; falar("Olá!")</code> · Modelo: <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR/cadu/medium" target="_blank">rhasspy/piper-voices · cadu</a> (dados CC0) · Fonemizador: espeak-ng (GPL-3).</p>
 </main>
 
 <script type="module">
@@ -82,7 +82,9 @@ let falouUrl = false;
 
 // O navegador só libera áudio depois de um gesto do usuário, a menos que o site já tenha permissão
 // de autoplay. Se estiver bloqueado, o texto só fica preenchido na caixa, esperando o ▶ Ler.
+// Se a pessoa já mexeu na caixa antes do modelo carregar, não fala: só o botão dispara a leitura.
 function falarDaUrl() {
+  if ($("texto").value !== falaDaUrl || document.activeElement === $("texto")) return;
   const teste = new AudioContext(), liberado = teste.state === "running";
   teste.close();
   if (liberado) ler();
@@ -110,8 +112,21 @@ async function ler() {
 $("ler").onclick = async () => {
   if (voz.estado === "parado") return ler();
   if (voz.estado === "falando") { await voz.pausar(); $("ler").textContent = "▶ Continuar"; }
-  else { await voz.continuar(); $("ler").textContent = "⏸ Pausar"; }
+  else { editando(false); await voz.continuar(); $("ler").textContent = "⏸ Pausar"; }
 };
+// Esc no meio da leitura: pausa e volta para a caixa de texto. ▶ Continuar retoma de onde parou;
+// se o texto for editado, a leitura antiga é descartada e o botão volta a ser ▶ Ler.
+function editando(sim) {
+  $("texto").style.display = sim ? "" : "none"; $("leitura").style.display = sim ? "none" : "block";
+  if (sim) $("texto").focus();
+}
+addEventListener("keydown", async e => {
+  if (e.key !== "Escape" || voz?.estado !== "falando") return;
+  e.preventDefault();
+  await voz.pausar();
+  $("ler").textContent = "▶ Continuar";
+  editando(true);
+});
 $("sortear").onclick = () => { voz.parar(); it = (it + 1) % TEXTOS.length; $("texto").value = TEXTOS[it]; mudouTexto(); };
 // Botão de link aparece quando o texto muda; copia ?b64=… e deixa a barra de endereço igual.
 const textoInicial = $("texto").value;
@@ -119,7 +134,7 @@ function mudouTexto() {
   $("link").hidden = !$("texto").value.trim() || $("texto").value === textoInicial;
   $("link").textContent = "🔗 Copiar link";
 }
-$("texto").oninput = mudouTexto;
+$("texto").oninput = () => { if (voz?.estado === "pausado") voz.parar(); mudouTexto(); };
 $("link").onclick = async () => {
   const url = urlDaFala($("texto").value.trim(), location.href);
   history.replaceState(null, "", url);
