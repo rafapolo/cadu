@@ -67,8 +67,35 @@ function iniciar() {
   const t0 = performance.now(), mb = {};
   voz = new Cadu({ webgpu: $("gpu").checked, aoProgresso: p => { mb[p.rotulo] = p; st("baixando " + Object.values(mb).map(x => `${x.rotulo} ${(x.n / 1e6).toFixed(1)}${x.total ? "/" + (x.total / 1e6).toFixed(1) : ""} MB`).join(" · ")); } });
   window.voz = voz;
-  voz.pronto.then(i => { st(`pronto · ${i.backend} · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false; })
+  voz.pronto.then(i => {
+    st(`pronto · ${i.backend} · carregou em ${i.segundos.toFixed(1)} s · ${i.threads} thread(s)`, "ok"); $("ler").disabled = false;
+    if (falaDaUrl && !falouUrl) { falouUrl = true; falarDaUrl(); }
+  })
             .catch(e => st("erro: " + e.message, "err"));
+}
+
+// ?fala=texto → preenche e já fala. Lê o resto da URL inteiro, para o texto poder ter "&" e "?".
+const falaDaUrl = (() => {
+  const m = location.search.match(/[?&]fala=(.*)$/s);
+  if (!m) return "";
+  try { return decodeURIComponent(m[1].replace(/\+/g, " ")); } catch { return m[1]; }
+})();
+if (falaDaUrl) $("texto").value = falaDaUrl;
+let falouUrl = false;
+
+// O navegador só libera áudio depois de um gesto do usuário, a menos que o site já tenha permissão
+// de autoplay. Se estiver bloqueado, o 1º clique ou tecla em qualquer lugar da página dispara a fala.
+function falarDaUrl() {
+  const teste = new AudioContext(), liberado = teste.state === "running";
+  teste.close();
+  if (liberado) return ler();
+  st("toque em qualquer lugar da página para ouvir", "ok");
+  const disparar = e => {
+    e.preventDefault(); e.stopPropagation();
+    for (const t of ["click", "keydown"]) removeEventListener(t, disparar, true);
+    ler();
+  };
+  for (const t of ["click", "keydown"]) addEventListener(t, disparar, true);
 }
 
 function modo(lendo, frases = []) {
