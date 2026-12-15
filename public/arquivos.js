@@ -6,7 +6,7 @@ export const ARQUIVOS = [
   { caminho: "models/cadu.json", rotulo: "config", bytes: 6256 },
   { caminho: "vendor/piper/piper_phonemize.wasm", rotulo: "fonemizador", bytes: 635212 },
   { caminho: "vendor/piper/piper_phonemize_ptbr.data", rotulo: "dicionário", bytes: 737176 },
-  { caminho: "vendor/ort/ort-wasm-simd-threaded.wasm", rotulo: "runtime", bytes: 14848852 },
+  { caminho: "vendor/ort-cadu/ort-wasm-simd-threaded.wasm", rotulo: "runtime", bytes: 8242908 },
   { caminho: "models/cadu-int8.onnx", rotulo: "modelo", bytes: 18830926 },
 ];
 export const TOTAL = ARQUIVOS.reduce((s, a) => s + a.bytes, 0);

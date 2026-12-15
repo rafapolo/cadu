@@ -1,5 +1,5 @@
 // Worker do cadu: fonemiza (espeak-ng WASM) e gera áudio (onnxruntime-web) fora da thread principal.
-import * as ort from "./vendor/ort/ort.wasm.min.mjs";
+import * as ort from "./vendor/ort-cadu/ort.wasm.min.mjs";
 import createPiperPhonemize from "./vendor/piper/piper_phonemize_ptbr.mjs";
 import { suavizar } from "./audio.js";
 import { ARQUIVOS, TOTAL } from "./arquivos.js";
@@ -7,7 +7,7 @@ import { ARQUIVOS, TOTAL } from "./arquivos.js";
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
 // suba esta versão, senão o navegador continua usando a cópia antiga.
-const CACHE = "cadu-v3";
+const CACHE = "cadu-v4";
 caches.keys().then(ks => ks.filter(k => /^cadu-v\d+$/.test(k) && k !== CACHE).forEach(k => caches.delete(k))).catch(() => {});
 // Quantas frases gerar à frente da que está tocando: o resto espera, então mudar a velocidade
 // ou interromper não joga trabalho fora.
@@ -83,7 +83,7 @@ async function gerar(ids, escala) {
 async function iniciar() {
   const t0 = performance.now(), tempos = {};
   const marcar = nome => { tempos[nome] = Math.round(performance.now() - t0 - Object.values(tempos).reduce((s, v) => s + v, 0)); };
-  ort.env.wasm.wasmPaths = base + "vendor/ort/";
+  ort.env.wasm.wasmPaths = base + "vendor/ort-cadu/";
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   try {
     const cache = await caches.open(CACHE);

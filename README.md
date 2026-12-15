@@ -56,18 +56,18 @@ python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service wo
 npm test                                 # normalizador, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
 ```
 
-Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3` e, para requantizar o modelo, `uv`.
+Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3`, para requantizar o modelo `uv` e, para recompilar o runtime reduzido, `cmake` e `ninja` (~11 min no M4, ~3 GB em `build/`).
 
 ## Sem servidor (duplo clique)
 
-`python3 scripts/build_arquivo.py`, que o `build.sh` já roda no final, gera **`dist/cadu.html`**: um arquivo único de 47 MB que abre via `file://` e funciona offline. O modelo, o onnxruntime e o fonemizador vão embutidos em base64.
+`python3 scripts/build_arquivo.py`, que o `build.sh` já roda no final, gera **`dist/cadu.html`**: um arquivo único de 38 MB que abre via `file://` e funciona offline. O modelo, o onnxruntime e o fonemizador vão embutidos em base64.
 
 Comparado com a versão servida, há três diferenças. Ele roda na thread principal, porque `file://` bloqueia worker em módulo. Usa só 1 thread, ~8× tempo real, já que não há `crossOriginIsolated`. E não tem cache: tudo carrega da memória a cada abertura, em ~1,3 s.
 
 | | `public/` com servidor estático | `dist/cadu.html` |
 |---|---|---|
 | Precisa de servidor | estático, qualquer um, sem backend de TTS | não |
-| Download | ~18,5 MB (gzip), cacheado | 47 MB, um arquivo |
+| Download | ~17,1 MB (gzip), cacheado | 38 MB, um arquivo |
 | Worker / threads | sim / até 4 (COOP/COEP via service worker) | não / 1 |
 | 1º som (M4) | 0,2–0,3 s | ~0,5 s |
 
@@ -98,8 +98,8 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 |---|---|---|
 | Modelo | fp32, 63 MB | **int8 + fp16, 18,8 MB** (gzip 14,1 MB) |
 | Fonemizador espeak-ng | 18,1 MB (≈100 línguas) | **0,74 MB** (só pt-BR, fonemas idênticos) |
-| onnxruntime-web | 1.18, CDN | 1.31.1 local, só backend WASM (14,9 MB, gzip 3,9 MB) |
-| **Download total (gzip)** | ~80 MB | **~18,5 MB** (35 MB descomprimido) |
+| onnxruntime-web | 1.18, CDN | **1.31.1 compilado só com os 56 operadores do modelo** (8,2 MB, gzip 2,4 MB) |
+| **Download total (gzip)** | ~80 MB | **~17,1 MB** (28,6 MB descomprimido) |
 | Thread principal | inferência travava a UI | Web Worker |
 | Fonemizador | baixado e recompilado por frase | compilado 1×, uma instância por texto |
 | 1º som (M4, 1 thread) | 0,59 s | 0,39–0,49 s |
@@ -119,6 +119,10 @@ Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de text
 
 O que mais pesa é deixar o **vocoder** fora do int8. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Guardar dec e dp em fp16 tira 4,5 MB (4,2 MB com gzip) sem mudar a distância. Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só a variante do build é publicada; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
 
+### Runtime reduzido
+
+O `.wasm` oficial do onnxruntime-web traz os kernels de todos os operadores do ONNX (14,8 MB, gzip 3,8 MB). O `scripts/ort_reduzido.sh` compila o 1.31.1 com emscripten só com os operadores que o modelo usa: 53 do ONNX e 3 fundidos pelo otimizador (FusedConv, FusedMatMul, Gelu), listados em `scripts/ort_ops.config`. Também ficam de fora os operadores de ML clássico e de geração. Resultado: **8,2 MB (gzip 2,4 MB)**, 1,4 MB a menos pela rede, com o mesmo SIMD e as mesmas threads. O áudio é idêntico amostra a amostra e, com 1 thread, a velocidade é a mesma (~400 ms para a frase de teste nos dois): `node scripts/comparar_ort.mjs <dir-do-oficial> public/vendor/ort-cadu` gera a mesma frase sem ruído com os dois e compara. No navegador com 4 threads, numa medida, deu 0,25 s até o 1º som e 21× tempo real. O `ort.wasm.min.mjs` continua sendo o do npm, da mesma versão. Se o modelo mudar, refaça a config com `tools/python/create_reduced_build_config.py` sobre o modelo original e o otimizado (`optimizedModelFilePath`, níveis `extended` e `all`), senão a sessão falha com "Could not find an implementation".
+
 ### Threads
 
 O WASM só usa várias threads se a página estiver em `crossOriginIsolated`, o que exige os headers COOP/COEP. O `sw.js` adiciona esses headers às respostas, então funciona em qualquer hospedagem estática. Sem ele, roda com 1 thread, que já é ~8× tempo real. Atenção: o `COEP: require-corp` exige que os recursos de outras origens também mandem CORP/CORS.
@@ -135,13 +139,15 @@ public/
   index.html         demo
   manifest.webmanifest, icon-*.png, sitemap.xml   instalável como app + descoberta por buscadores
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
-  vendor/ort/        onnxruntime-web 1.31.1 (WASM)                            (gerado)
+  vendor/ort-cadu/   onnxruntime-web 1.31.1 (WASM) só com os ops do modelo     (gerado)
   vendor/piper/      piper_phonemize (espeak-ng) só com pt-BR                 (gerado)
 scripts/
   build.sh           prepara tudo
   quantizar.py       int8 em enc_p + flow, resto guardado em fp16
   enxugar_espeak.py  reempacota o .data do emscripten só com pt-BR
   testar_quantizacao.py  comparação fp32 × variantes int8/fp16 (diagnóstico)
+  ort_reduzido.sh    compila o onnxruntime-web só com os operadores de ort_ops.config
+  comparar_ort.mjs   confere que dois builds do ORT geram o mesmo áudio (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
 bin/cadu.mjs         CLI (fala ou grava MP3)
 tests/               normalizar, audio (+ links ?fala=/?b64=), cli
@@ -156,6 +162,6 @@ tests/               normalizar, audio (+ links ?fala=/?b64=), cli
 
 ## Próximos passos possíveis
 
-- **onnxruntime com build reduzido**, só com os operadores do modelo. O `.wasm` cairia de 14,9 MB para alguns MB, mas isso exige compilar o ORT com emscripten.
-- ~~**Brotli/zstd**~~: não compensa. O GitHub Pages só serve gzip, mesmo quando o navegador aceita `br`/`zstd`. Com brotli -11, o modelo cairia só de 14,1 para ~13,3 MB e o runtime de 3,9 para 2,4 MB. Para isso, seria preciso publicar os arquivos já comprimidos e descomprimir em JS, com um decodificador próprio, travando a CPU no carregamento.
+- **`--minimal_build` do onnxruntime**, com o modelo convertido para o formato `.ort`. Tiraria o parser de ONNX e os otimizadores do runtime, à custa de mudar o formato do modelo publicado.
+- ~~**Brotli/zstd**~~: não compensa. O GitHub Pages só serve gzip, mesmo quando o navegador aceita `br`/`zstd`. Com brotli -11, o modelo cairia só de 14,1 para ~13,3 MB. Para isso, seria preciso publicar os arquivos já comprimidos e descomprimir em JS, com um decodificador próprio, travando a CPU no carregamento.
 - **Trocar o espeak-ng (GPL) por um G2P pt-BR próprio em JS**, o que deixaria tudo com licença permissiva.

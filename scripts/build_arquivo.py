@@ -17,8 +17,8 @@ normalizar = re.sub(r"^export ", "", normalizar, flags=re.M)
 dados = {
     "cfg": json.loads((R / "public/models/cadu.json").read_text()),
     "modelo": b64("public/models/cadu-int8.onnx"),
-    "ortWasm": b64("public/vendor/ort/ort-wasm-simd-threaded.wasm"),
-    "ortGlue": (R / "public/vendor/ort/ort-wasm-simd-threaded.mjs").read_text(),
+    "ortWasm": b64("public/vendor/ort-cadu/ort-wasm-simd-threaded.wasm"),
+    "ortGlue": (R / "public/vendor/ort-cadu/ort-wasm-simd-threaded.mjs").read_text(),
     "fonWasm": b64("public/vendor/piper/piper_phonemize.wasm"),
     "fonData": b64("public/vendor/piper/piper_phonemize_ptbr.data"),
 }
