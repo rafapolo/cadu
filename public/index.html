@@ -15,6 +15,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" id="cor-tema" content="#070718">
+<!-- todos de uma vez: em cascata (página → cadu.js → worker → módulos) o modelo só começava a baixar 4 idas e voltas depois -->
+<link rel="modulepreload" href="./cadu.js">
+<link rel="modulepreload" href="./normalizar.js">
+<link rel="modulepreload" href="./audio.js">
+<link rel="modulepreload" href="./cadu-worker.js">
+<link rel="modulepreload" href="./fonemas.js">
+<link rel="modulepreload" href="./pronuncia.js">
+<link rel="modulepreload" href="./arquivos.js">
+<link rel="modulepreload" href="./vendor/espeak/espeak.mjs">
+<link rel="modulepreload" href="./vendor/ort-cadu/ort.wasm.min.mjs">
+<link rel="modulepreload" href="./vendor/ort-cadu/ort-wasm-simd-threaded.mjs">
 <script>
   // tema antes de pintar (sem flash): escuro por padrão, a escolha fica no localStorage
   document.documentElement.dataset.tema = localStorage.getItem("cadu-tema") === "claro" ? "claro" : "escuro";

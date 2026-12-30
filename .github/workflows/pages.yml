@@ -29,10 +29,13 @@ jobs:
   navegador:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix: { motor: [chromium, webkit] }
     steps:
       - uses: actions/checkout@v7
-      - run: pipx run --spec playwright playwright install --with-deps chromium webkit
-      - run: pipx run scripts/navegador.py
+      # a mesma versão do cabeçalho de scripts/navegador.py; o Chromium já tem o que precisa na imagem do runner
+      - run: pipx run --spec playwright==1.66.1 playwright install ${{ matrix.motor == 'webkit' && '--with-deps webkit' || '--only-shell chromium' }}
+      - run: pipx run scripts/navegador.py ${{ matrix.motor }}
 
   deploy:
     needs: [test, navegador]

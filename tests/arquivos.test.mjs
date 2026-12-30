@@ -45,3 +45,16 @@ test("navegador, CLI e arquivo único dão o mesmo acabamento ao som", () => {
   }
   assert.match(readFileSync(new URL("../public/cadu.js", import.meta.url), "utf8"), /pausaApos\([^)]+\], [^)]+\]\)/);
 });
+
+test("a página pré-carrega todos os módulos que ela e o worker importam", () => {
+  const pub = new URL("../public/", import.meta.url), html = readFileSync(new URL("index.html", pub), "utf8");
+  const pre = new Set([...html.matchAll(/rel="modulepreload" href="\.\/([^"]+)"/g)].map(m => m[1])), falta = [], fila = ["cadu.js", "cadu-worker.js"], vistos = new Set();
+  for (const f of fila) {
+    if (vistos.has(f)) continue;
+    vistos.add(f);
+    if (!pre.has(f)) falta.push(f);
+    if (!f.startsWith("vendor/")) for (const m of readFileSync(new URL(f, pub), "utf8").matchAll(/^(?:import|export) .*from "\.\/([^"]+)"/gm)) fila.push(m[1]);
+  }
+  assert.deepEqual(falta, []);
+  for (const f of pre) statSync(new URL(f, pub));
+});

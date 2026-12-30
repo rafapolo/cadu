@@ -1,10 +1,11 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["playwright"]
+# dependencies = ["playwright==1.66.1"]
 # ///
 """Abre o cadu em chromium e webkit (o motor do Safari), manda falar e recarrega. Falha se algo der erro.
 
     uv run scripts/navegador.py          # public/ num servidor local e dist/cadu.html por file://
+    uv run scripts/navegador.py webkit   # um motor só (no CI, cada um tem a sua máquina)
     uv run scripts/navegador.py --vivo   # o site publicado, e confere que ele é este código
 
 Pega o que os testes de node não veem: módulo que não carrega, worker que quebra, o 304 que o Safari recusava
@@ -18,6 +19,7 @@ from playwright.sync_api import sync_playwright
 R = Path(__file__).resolve().parent.parent
 SITE, PORTA = "https://rafapolo.github.io/cadu/", 8961
 vivo = "--vivo" in sys.argv
+motores = [m for m in ("chromium", "webkit") if m in sys.argv] or ["chromium", "webkit"]
 erros = []
 
 
@@ -80,7 +82,7 @@ with ThreadPoolExecutor(7) as ex:
         time.sleep(1)
         alvos = [f"http://localhost:{PORTA}/", (R / "dist/cadu.html").as_uri()]
     try:
-        for f in [ex.submit(visita, m) for m in ("chromium", "webkit")]:
+        for f in [ex.submit(visita, m) for m in motores]:
             f.result()
     finally:
         if servidor:
