@@ -122,6 +122,20 @@ Para medir o efeito, o `scripts/avaliar_voz.py` faz o cadu falar 36 frases que n
 
 Em 97 frases do próprio dataset, só a troca do fonemizador levou o WER de 6,5% para 3,2%; as gravações do locutor dão 2,7%. O WER mede se a fala é compreensível, não se é natural, e as frases com números foram escolhidas a partir de erros conhecidos.
 
+### O que foi testado e não melhora a voz
+
+Em 36 frases fora do treino, 2 vezes cada, com a nota de naturalidade do CAL-MOS (1 a 5; ela não percebe erro de pronúncia, mas percebe ruído):
+
+| | nota | diferença para o atual (IC 95%) |
+|---|---|---|
+| atual (`noise_scale` 0,5, `noise_w` 0,333) | 4,49 | |
+| modelo original fp32, 60 MB | 4,49 | +0,01 ± 0,02 |
+| menos variação (0,35 / 0,2) | 4,50 | +0,02 ± 0,02 |
+| padrão do Piper (0,667 / 0,8) | 4,44 | −0,05 ± 0,02 |
+| mais variação (0,8 / 0,8) | 4,43 | −0,06 ± 0,02 |
+
+Mais ruído também não deixa a fala mais melódica. O volume já é uniforme entre frases (desvio de 0,7 dB), então não há normalização.
+
 ### Quantização
 
 Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de texto (`enc_p`) e no `flow`**. O vocoder (`dec`) e o preditor de duração (`dp`) ficam fora do int8: os pesos deles são guardados em fp16, com um `Cast` para fp32 no grafo, então a conta continua em fp32 e só o arquivo encolhe.
@@ -151,8 +165,9 @@ public/
   cadu-worker.js     worker: espeak-ng WASM + onnxruntime-web
   sw.js              service worker: COOP/COEP (multithread) + cache offline
   fonemas.js         texto → fonemas → ids, igual ao Piper do treino
+  pronuncia.js       acertos do que o espeak lê errado ("a sede da empresa", "meta", "iPhone") e fim de frase
   normalizar.js      normalização pt-BR + divisão em frases (função pura)
-  audio.js           pausa conforme a pontuação + rampa de 8 ms nas bordas (sem estalos)
+  audio.js           pausa conforme a pontuação e o fim de parágrafo + rampa de 8 ms nas bordas (sem estalos)
   index.html         demo
   manifest.webmanifest, icon-*.png, sitemap.xml   instalável como app + descoberta por buscadores
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
@@ -169,7 +184,7 @@ scripts/
   comparar_ort.mjs   confere que dois builds do ORT geram o mesmo áudio (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
 bin/cadu.mjs         CLI (fala ou grava MP3)
-tests/               normalizar, fonemas, audio (+ links ?fala=/?b64=), cli
+tests/               normalizar, pronuncia, fonemas, audio (+ links ?fala=/?b64=), cli
 .github/workflows/pages.yml  testa e publica public/ no GitHub Pages (só quando o site/código muda)
 ```
 
