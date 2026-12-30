@@ -46,9 +46,10 @@ export function urlDaFala(texto, base) {
 export class Cadu {
   #worker; #ctx = null; #an = null; #fontes = new Set(); #id = 0; #fala = null; #velocidade = 1;
 
-  /** @param {{aoProgresso?: (p:{etapa:"baixando"|"preparando", n?:number, total?:number})=>void}} [opcoes]
+  /** @param {{aoProgresso?: (p:{etapa:"baixando"|"preparando", n?:number, total?:number})=>void, pronuncia?: Record<string,string>}} [opcoes]
+   *  pronuncia: nomes e termos do projeto, { "Xuxa Lab": "xúxa léb" }; a tela continua com o texto original.
    *  aoProgresso: bytes carregados de todos os arquivos (n de total) e depois a etapa "preparando". */
-  constructor({ aoProgresso } = {}) {
+  constructor({ aoProgresso, pronuncia } = {}) {
     this.info = null;
     this.pronto = new Promise((ok, erro) => {
       // O WebKit às vezes falha ao subir o worker logo depois de outro (recarregar a página): a memória
@@ -67,7 +68,7 @@ export class Cadu {
           if (tentativa < 3) setTimeout(() => criar(tentativa + 1), 300 * (tentativa + 1));
           else erro(new Error(e.message || "falha ao iniciar o worker"));
         };
-        this.#worker.postMessage({ tipo: "iniciar" });
+        this.#worker.postMessage({ tipo: "iniciar", pronuncia });
       };
       criar(0);
     });
@@ -178,7 +179,7 @@ export class Cadu {
       f.aoFrase?.(i, f.frases[i]);
     };
     vigiar();
-    f.quando += buf.duration + pausaApos(f.frases[i]) / this.#velocidade;
+    f.quando += buf.duration + pausaApos(f.frases[i], f.frases[i + 1]) / this.#velocidade;
     this.#fontes.add(src);
     src.onended = () => {
       this.#fontes.delete(src);

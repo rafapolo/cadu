@@ -43,6 +43,8 @@ cadu -o saida.mp3 "Grava em MP3 em vez de tocar."       # MP3 mono 22 kHz, 64 kb
 cadu -b 32 -o leve.mp3 "Arquivo menor."                 # bitrate em kbps
 echo "Lê da entrada padrão." | cadu                      # sem texto: lê o stdin
 cat capitulo.txt | cadu -o capitulo.mp3                 # um texto longo inteiro
+cadu -p nomes.json "Texto com nomes do projeto."        # dicionário { "palavra": "como se lê" }
+cadu --cru "Sem a finalização do áudio."                # volume e timbre como saem do modelo
 ```
 
 Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para gerar a frase de exemplo, o CLI leva ~0,9 s no M4, incluindo carregar o modelo.
@@ -54,6 +56,7 @@ bash scripts/build.sh                    # regenera dist/cadu.html; só baixa al
 python3 scripts/servir.py                # http://localhost:8931
 python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service worker já faz isso sozinho)
 uv run scripts/avaliar_voz.py            # um ASR brasileiro transcreve a voz e confere o WER (~2 min; baixa 0,67 GB na 1ª vez)
+uv run scripts/varrer_texto.py texto.txt # acha num texto real as palavras que a voz fala mal
 npm test                                 # normalizador, fonemas, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
 ```
 
@@ -68,7 +71,7 @@ Comparado com a versão servida, há três diferenças. Ele roda na thread princ
 | | `public/` com servidor estático | `dist/cadu.html` |
 |---|---|---|
 | Precisa de servidor | estático, qualquer um, sem backend de TTS | não |
-| Download | ~17,3 MB (gzip), cacheado | 38 MB, um arquivo |
+| Download | ~16,4 MB (gzip), cacheado | 38 MB, um arquivo |
 | Worker / threads | sim / até 4 (COOP/COEP via service worker) | não / 1 |
 | 1º som (M4) | 0,2–0,3 s | ~0,5 s |
 
@@ -77,7 +80,10 @@ Comparado com a versão servida, há três diferenças. Ele roda na thread princ
 ```js
 import { Cadu, falar, normalizar, dividirFrases } from "./cadu.js";
 
-const voz = new Cadu({ aoProgresso: p => console.log(p.etapa, p.n, p.total) });
+const voz = new Cadu({
+  aoProgresso: p => console.log(p.etapa, p.n, p.total),
+  pronuncia: { "Xuxa Lab": "xúxa léb" }, // nomes e termos do projeto: como se leem (opcional)
+});
 await voz.pronto;                     // { segundos, sr, threads }
 const r = await voz.falar(texto, {
   velocidade: 1.1,                    // 0.7–1.5
@@ -97,10 +103,10 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 
 | | antes (página do Desktop) | agora |
 |---|---|---|
-| Modelo | fp32, 63 MB | **int8 + fp16, 18,8 MB** (gzip 14,1 MB) |
+| Modelo | fp32, 63 MB | **int8 + fp16, 18,8 MB** (gzip 13,2 MB) |
 | Fonemizador espeak-ng | 18,7 MB (≈100 línguas), versão errada para a voz | **1,5 MB** num arquivo só, **fonemas iguais aos do treino** |
 | onnxruntime-web | 1.18, CDN | **1.31.1 compilado só com os 56 operadores do modelo** (8,2 MB, gzip 2,4 MB) |
-| **Download total (gzip)** | ~80 MB | **~17,3 MB** (28,6 MB descomprimido) |
+| **Download total (gzip)** | ~80 MB | **~16,4 MB** (28,6 MB descomprimido) |
 | Thread principal | inferência travava a UI | Web Worker |
 | Fonemizador | baixado e recompilado por frase | uma instância só, criada no carregamento |
 | 1º som (M4, 1 thread) | 0,59 s | 0,39–0,49 s |
@@ -145,6 +151,17 @@ A voz fala 7% mais rápido que o padrão do modelo (`length_scale` 0,93 no `cadu
 
 As frases do grupo "palavras" de `frases_avaliacao.json` guardam esses casos no `avaliar_voz.py`.
 
+### Som de locução
+
+O áudio cru do modelo sai baixo e abafado. O `masterizar`, em `audio.js`, faz a finalização que uma locução gravada teria: tira o ronco abaixo de 70 Hz, reduz 250 Hz, abre 3,5 kHz e os agudos, comprime de leve e limita em −1,5 dBFS. São 8 ms para 10 s de fala, em JavaScript puro, igual no site, no CLI e no `dist/cadu.html`.
+
+| | cru | finalizado |
+|---|---|---|
+| volume | −23,3 LUFS | **−16,7 LUFS** (podcast: −16) |
+| 3–6 kHz em relação a 200–1000 Hz | −22,9 dB | −17,2 dB |
+
+As pausas entre frases também variam: mais curtas depois de frase curta, mais longas depois de frase longa e antes de virada de assunto ("Mas", "Além disso"). Frases com números grandes e siglas saem até 5% mais lentas.
+
 ### O que foi testado e não melhora a voz
 
 Em 36 frases fora do treino, 2 vezes cada, com a nota de naturalidade do CAL-MOS (1 a 5; ela não percebe erro de pronúncia, mas percebe ruído):
@@ -169,6 +186,8 @@ Usei `scripts/quantizar.py`: int8 dinâmico, por canal, **só no encoder de text
 | int8 em tudo | 19 MB | 0,232 (1,6× a variação natural) |
 | int8 só em enc_p + flow, resto fp32 | 23,3 MB | 0,083 (0,57×) |
 | **int8 só em enc_p + flow, resto guardado em fp16** | **18,8 MB** | **0,080 (0,55×)** |
+
+Os pesos em fp16 ainda têm os 4 bits finais arredondados: o arquivo não muda de tamanho, mas o gzip cai de 14,1 para 13,2 MB, com a mesma distância ao fp32.
 
 O que mais pesa é deixar o **vocoder** fora do int8. Tirar só o preditor de duração da quantização quase não muda nada (1,57×). Guardar dec e dp em fp16 tira 4,5 MB (4,2 MB com gzip) sem mudar a distância. Em todas as variantes int8, a duração da fala varia um pouco. Para reproduzir: `uv run --with onnx --with onnxruntime --with piper-tts --with soundfile python scripts/testar_quantizacao.py`, que grava os `.wav` em `build/quant/`. No navegador, o int8 tem a mesma velocidade do fp32 (8,5× contra 8,2× com 1 thread); o ganho é no download. Só a variante do build é publicada; o fp32 fica em `build/tmp/`, usado apenas para quantizar.
 

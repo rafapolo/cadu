@@ -77,11 +77,18 @@ const TROCAS = [
   [palavra("apt([oa]s?)"), "ápit$1"], [palavra("irmãozinho(s?)"), "irmão zinho$1"],
 ];
 
+/** Dicionário do projeto, { "palavra": "como se lê" }, no formato de TROCAS. Vale antes das regras daqui; as
+ *  expressões mais longas primeiro, para "São João del Rei" ganhar de "João". */
+export function trocasDe(dicionario = {}) {
+  return Object.entries(dicionario).sort(([a], [b]) => b.length - a.length)
+    .map(([de, para]) => [palavra(de.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), () => para]);
+}
+
 /** Texto da frase como o espeak deve recebê-lo. A voz só sabe terminar uma frase com . ? ! , ; ou : —
  *  sem isso (título, item de lista) ou com reticências, que não existem no treino, ela para no ar. */
-export function pronunciar(frase) {
+export function pronunciar(frase, extras = []) {
   let t = frase.trim();
-  for (const [de, para] of TROCAS) t = t.replace(de, para);
+  for (const [de, para] of [...extras, ...TROCAS]) t = t.replace(de, para);
   t = t.replace(/(?:…|\.{2,})+/g, ".");
   return /[.!?,;:]["'”’)\]]*$/.test(t) ? t : t + ".";
 }

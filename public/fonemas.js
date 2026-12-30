@@ -2,11 +2,12 @@
 // espeak-ng, acentos sem decompor, ditongos separados) manda à voz símbolos que ela nunca ouviu.
 // Compartilhado pelo worker, pelo CLI e pelo dist/cadu.html.
 
-import { pronunciar } from "./pronuncia.js";
+import { pronunciar, trocasDe } from "./pronuncia.js";
 
 /** Cria o fonemizador a partir da cola do espeak (criarEspeak) e do .wasm já compilado. Com `cru`, sai
- *  exatamente o que o Piper usou no treino, sem os acertos de pronuncia.js nem de trocarSons. */
-export async function criarFonemizador(criarEspeak, wasm, cfg, { cru = false } = {}) {
+ *  exatamente o que o Piper usou no treino, sem os acertos de pronuncia.js nem de trocarSons. `pronuncia`
+ *  é o dicionário do projeto, { palavra: como se lê }. */
+export async function criarFonemizador(criarEspeak, wasm, cfg, { cru = false, pronuncia } = {}) {
   const m = await criarEspeak({
     instantiateWasm: (imports, ok) => { WebAssembly.instantiate(wasm, imports).then(i => ok(i, wasm)); return {}; },
     printErr: x => console.warn("[cadu] espeak:", x),
@@ -14,7 +15,8 @@ export async function criarFonemizador(criarEspeak, wasm, cfg, { cru = false } =
   const r = m.ccall("iniciar", "number", ["string"], [cfg.espeak.voice]);
   if (r !== 0) throw new Error(`espeak-ng não iniciou (${r})`);
   const separar = frase => separarFonemas(m.ccall("fonemizar", "string", ["string"], [frase]), cfg.vowel_clusters);
-  return cru ? separar : frase => trocarSons(separar(pronunciar(frase)));
+  const extras = trocasDe(pronuncia);
+  return cru ? separar : frase => trocarSons(separar(pronunciar(frase, extras)));
 }
 
 /** IPA → lista de fonemas: tira as marcas de troca de língua "(en)", decompõe os acentos (o til vira

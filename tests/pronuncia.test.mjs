@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pronunciar } from "../public/pronuncia.js";
+import { pronunciar, trocasDe } from "../public/pronuncia.js";
 
 for (const [frase, esperado] of [
   ["A sede da empresa fica em Niterói.", "A séde da empresa fica em Niterói."],
@@ -40,3 +40,10 @@ for (const [frase, esperado] of [
   ["Título sem ponto\n", "Título sem ponto."],
   ["primeira parte,", "primeira parte,"], ["(entre parênteses.)", "(entre parênteses.)"],
 ]) test(`pronunciar: ${JSON.stringify(frase)}`, () => assert.equal(pronunciar(frase), esperado));
+
+test("dicionário do projeto vale antes das regras, por palavra inteira e com a expressão longa primeiro", () => {
+  const extras = trocasDe({ "Rodado": "rodádo", "tablet": "tabléte", "João": "juão", "São João": "sanjuão", "C++": "cê mais mais" });
+  assert.equal(pronunciar("O rodado, os rodados e o tablet.", extras), "O rodádo, os rodados e o tabléte.");
+  assert.equal(pronunciar("São João e João.", extras), "sanjuão e juão.");
+  assert.equal(pronunciar("Escrevo C++ aqui.", extras), "Escrevo cê mais mais aqui.");
+});

@@ -2,13 +2,13 @@
 import * as ort from "./vendor/ort-cadu/ort.wasm.min.mjs";
 import criarEspeak from "./vendor/espeak/espeak.mjs";
 import { criarFonemizador, paraIds } from "./fonemas.js";
-import { suavizar } from "./audio.js";
+import { masterizar, ritmo, suavizar } from "./audio.js";
 import { ARQUIVOS, TOTAL } from "./arquivos.js";
 
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
 // suba esta versão, senão o navegador continua usando a cópia antiga.
-const CACHE = "cadu-v6";
+const CACHE = "cadu-v7";
 caches.keys().then(ks => ks.filter(k => /^cadu-v\d+$/.test(k) && k !== CACHE).forEach(k => caches.delete(k))).catch(() => {});
 // Quantas frases gerar à frente da que está tocando: o resto espera, então mudar a velocidade
 // ou interromper não joga trabalho fora.
@@ -59,7 +59,7 @@ async function gerar(ids, escala) {
   return out.output.data;
 }
 
-async function iniciar() {
+async function iniciar({ pronuncia } = {}) {
   const t0 = performance.now(), tempos = {};
   const marcar = nome => { tempos[nome] = Math.round(performance.now() - t0 - Object.values(tempos).reduce((s, v) => s + v, 0)); };
   ort.env.wasm.wasmPaths = base + "vendor/ort-cadu/";
@@ -76,7 +76,7 @@ async function iniciar() {
   // o fonemizador compila em paralelo com a sessão do modelo, que é a etapa mais demorada
   etapa("preparando", BAIXAR, 0.93, 900);
   [fonemizar, sessao] = await Promise.all([
-    WebAssembly.compile(wasm).then(m => criarFonemizador(criarEspeak, m, cfg)),
+    WebAssembly.compile(wasm).then(m => criarFonemizador(criarEspeak, m, cfg, { pronuncia })),
     ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
   ]);
   marcar("sessao");
@@ -101,7 +101,8 @@ async function falar({ id, frases, de = 0, velocidade }) {
     if (i - tocando > ADIANTE) await esperarVez(i, id);
     if (id !== atual) return;
     const t = performance.now();
-    const pcm = suavizar(await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala), cfg.audio.sample_rate);
+    const bruto = await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala * ritmo(frases[i]));
+    const pcm = suavizar(masterizar(bruto, cfg.audio.sample_rate), cfg.audio.sample_rate);
     if (id !== atual) return;
     enviar({ tipo: "audio", id, i, pcm, segundos: (performance.now() - t) / 1000 }, [pcm.buffer]);
   }

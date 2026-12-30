@@ -17,13 +17,21 @@ import onnx
 from onnx import TensorProto, helper, numpy_helper
 
 
+def arredondar(a, bits=4):
+    """Zera os `bits` finais de cada fp16, arredondando. O arquivo tem o mesmo tamanho, mas comprime melhor:
+    −0,9 MB no gzip, com ruído de −49 dB nos pesos e a mesma distância ao fp32 (0,52× a variação natural)."""
+    u, passo = a.view(np.uint16).astype(np.uint32), 1 << bits
+    mod = np.minimum(((u & 0x7FFF) + passo // 2) // passo * passo, 0x7BFF)
+    return (mod | (u & 0x8000)).astype(np.uint16).view(np.float16)
+
+
 def guardar_em_fp16(m, minimo=1024):
     """Troca cada peso fp32 com ≥ minimo valores por um fp16 + Cast(fp32) com o nome original."""
     g, pesos, casts = m.graph, [], []
     for t in g.initializer:
         a = numpy_helper.to_array(t)
         if a.dtype == np.float32 and a.size >= minimo:
-            h = numpy_helper.from_array(a.astype(np.float16), t.name + "_fp16")
+            h = numpy_helper.from_array(arredondar(a.astype(np.float16)), t.name + "_fp16")
             pesos.append(h)
             casts.append(helper.make_node("Cast", [h.name], [t.name], to=TensorProto.FLOAT, name=t.name + "_cast"))
         else:

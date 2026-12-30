@@ -105,7 +105,7 @@ async function ler() {
     if (id !== execucao) return;
     await respirar();                       // deixa a interface atualizar entre as frases
     const tg = performance.now();
-    const pcm = suavizar(await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala), sr);
+    const pcm = suavizar(masterizar(await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala * ritmo(frases[i])), sr), sr);
     if (id !== execucao) return;
     geracao += (performance.now() - tg) / 1000; audio += pcm.length / sr;
     const buf = ctx.createBuffer(1, pcm.length, sr); buf.copyToChannel(pcm, 0);
@@ -114,7 +114,7 @@ async function ler() {
     const marca = quando, span = $("leitura").children[i];
     const vigiar = () => { if (id !== execucao) return; if (ctx.currentTime >= marca) [...$("leitura").children].forEach((s, k) => s.className = k < i ? "lido" : k === i ? "on" : ""); else requestAnimationFrame(vigiar); };
     vigiar();
-    quando += buf.duration + pausaApos(frases[i]) / +$("vel").value;
+    quando += buf.duration + pausaApos(frases[i], frases[i + 1]) / +$("vel").value;
     fontes.push(src);
     src.onended = () => { fontes = fontes.filter(s => s !== src); if (--restantes === 0 && id === execucao) modo(false); };
     primeiro ??= (performance.now() - t0) / 1000;

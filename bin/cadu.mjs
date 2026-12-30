@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import * as ort from "onnxruntime-node";
 import { Mp3Encoder } from "@breezystack/lamejs";
-import { pausaApos, suavizar } from "../public/audio.js";
+import { masterizar, pausaApos, ritmo, suavizar } from "../public/audio.js";
 import { criarFonemizador, paraIds } from "../public/fonemas.js";
 import criarEspeak from "../public/vendor/espeak/espeak.mjs";
 
@@ -22,13 +22,17 @@ const { values: op, positionals } = parseArgs({ allowPositionals: true, options:
   saida: { type: "string", short: "o" },
   velocidade: { type: "string", short: "v", default: "1" },
   bitrate: { type: "string", short: "b", default: "64" },
+  pronuncia: { type: "string", short: "p" },
+  cru: { type: "boolean" },
   ajuda: { type: "boolean", short: "h" },
 } });
 if (op.ajuda) {
   console.log(`uso: cadu [-v velocidade] [-o saida.mp3] [-b kbps] [texto]   (sem texto: lê a entrada padrão)
   -v, --velocidade  0.7–1.5 (padrão 1)
   -o, --saida       grava MP3 em vez de tocar
-  -b, --bitrate     kbps do MP3 (padrão 64; voz mono 22 kHz)`);
+  -b, --bitrate     kbps do MP3 (padrão 64; voz mono 22 kHz)
+  -p, --pronuncia   JSON com { "palavra": "como se lê" }
+      --cru         sem a finalização do áudio (volume e nitidez)`);
   process.exit(0);
 }
 const texto = positionals.length ? positionals.join(" ") : readFileSync(0, "utf8");
@@ -42,7 +46,8 @@ const sessao = await ort.InferenceSession.create(readFileSync(arq("models/cadu-i
   { intraOpNumThreads: Math.min(4, cpus().length), graphOptimizationLevel: "all" });
 
 const fonemizar = await criarFonemizador(criarEspeak,
-  await WebAssembly.compile(readFileSync(arq("vendor/espeak/espeak.wasm"))), cfg);
+  await WebAssembly.compile(readFileSync(arq("vendor/espeak/espeak.wasm"))), cfg,
+  { pronuncia: op.pronuncia ? JSON.parse(readFileSync(op.pronuncia, "utf8")) : undefined });
 
 const sr = cfg.audio.sample_rate;
 const frases = dividirFrases(normalizar(texto));
@@ -53,10 +58,10 @@ for (const [i, frase] of frases.entries()) {
   const out = await sessao.run({
     input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
     input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
-    scales: new ort.Tensor("float32", Float32Array.of(cfg.inference.noise_scale, escala, cfg.inference.noise_w), [3]),
+    scales: new ort.Tensor("float32", Float32Array.of(cfg.inference.noise_scale, escala * ritmo(frase), cfg.inference.noise_w), [3]),
   });
-  partes.push(suavizar(out.output.data, sr));
-  if (i < frases.length - 1) partes.push(new Float32Array(Math.round(sr * pausaApos(frases[i]) / velocidade)));
+  partes.push(suavizar(op.cru ? out.output.data : masterizar(out.output.data, sr), sr));
+  if (i < frases.length - 1) partes.push(new Float32Array(Math.round(sr * pausaApos(frases[i], frases[i + 1]) / velocidade)));
 }
 
 // PCM 16 bits mono

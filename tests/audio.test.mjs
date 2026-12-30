@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pausaApos, suavizar } from "../public/audio.js";
+import { masterizar, pausaApos, ritmo, suavizar } from "../public/audio.js";
 import { textoDaUrl, urlDaFala } from "../public/cadu.js";
 
 test("pausa cresce com a pontuação final", () => {
@@ -11,6 +11,33 @@ test("pausa cresce com a pontuação final", () => {
   assert.equal(pausaApos("!"), pausaApos("Ei!"));
   assert.ok(pausaApos("Fim.\n") > reticencias, "fim de parágrafo pausa mais");
   assert.equal(pausaApos("item sem ponto\n"), pausaApos("Fim.\n"));
+});
+
+test("pausa entre frases varia com o tamanho e com a virada de assunto", () => {
+  const longa = "Os dados do instituto mostram que a população da cidade cresceu bem mais do que o esperado nos últimos dez anos, com folga e sem surpresa.";
+  assert.ok(pausaApos("Sim.", "Vamos.") < pausaApos("Fim."));
+  assert.ok(pausaApos(longa, "Vamos.") > pausaApos("Fim."));
+  assert.ok(pausaApos("Fim.", "Mas não acabou.") > pausaApos("Fim.", "Masmorra antiga."));
+  assert.equal(pausaApos("um,", "mas dois."), pausaApos("um,"), "no meio da frase não muda");
+});
+
+test("ritmo desacelera números e siglas, com limite", () => {
+  assert.equal(ritmo("Vamos à praia."), 1);
+  assert.ok(ritmo("Cresceu vinte e três por cento.") > 1);
+  assert.ok(ritmo("IBGE INEP STF TCU CGU PIB mil milhões") <= 1.05);
+});
+
+const senoide = (hz, amp, sr = 22050) => Float32Array.from({ length: sr }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / sr));
+const rms = p => Math.sqrt(p.slice(5000, 17000).reduce((s, x) => s + x * x, 0) / 12000);
+
+test("masterizar sobe o volume, abre os agudos, corta o ronco e não estoura", () => {
+  const ganho = (hz, amp) => rms(masterizar(senoide(hz, amp), 22050)) / rms(senoide(hz, amp));
+  assert.ok(ganho(1000, 0.05) > 2);
+  assert.ok(ganho(3500, 0.05) > ganho(1000, 0.05) * 1.2);
+  assert.ok(ganho(30, 0.05) < ganho(1000, 0.05) / 3);
+  assert.ok(ganho(1000, 0.5) < ganho(1000, 0.05), "comprime o que é forte");
+  for (const amp of [0.05, 0.7, 1]) assert.ok(masterizar(senoide(3000, amp), 22050).every(x => Math.abs(x) <= 0.8401));
+  assert.deepEqual(masterizar(new Float32Array(100), 22050), new Float32Array(100), "silêncio continua silêncio");
 });
 
 test("suavizar zera as bordas e preserva o meio", () => {
