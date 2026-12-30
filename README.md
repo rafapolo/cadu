@@ -124,12 +124,24 @@ Em 97 frases do próprio dataset, só a troca do fonemizador levou o WER de 6,5%
 
 ### Sons que a voz não aprendeu
 
-O dataset da voz não tem nenhuma palavra com "ói", e quase nada dos sons do inglês. O modelo aceita esses símbolos, mas os fala de qualquer jeito: "Isso dói" soava "isso dou". Para achar casos assim, o cadu falou ~3.850 palavras (as mais usadas, estados, municípios, nomes e siglas) e o ASR transcreveu. O `trocarSons`, em `fonemas.js`, troca cada símbolo por sons que a voz conhece:
+O dataset da voz não tem nenhuma palavra com "ói", e quase nada dos sons do inglês. O modelo aceita esses símbolos, mas os fala de qualquer jeito: "Isso dói" soava "isso dou". Para achar casos assim, o cadu falou ~11 mil palavras (as 10 mil mais usadas, que são ~95% do uso, mais municípios, nomes e siglas) e o ASR transcreveu. O `trocarSons`, em `fonemas.js`, troca cada símbolo por sons que a voz conhece:
 
 | | acertos do ASR antes | depois |
 |---|---|---|
 | "ói" (Niterói, dói, lençóis), rock, Harry, trailer | 16 de 54 | **49 de 54** |
 | "ai" em 22 palavras novas (raiva, Cairo, naipe) | 83 de 110 | **100 de 110** |
+
+O "r" de fim de sílaba ("porta", "falar com") é o carioca, o mesmo de "rato". Dentro da palavra o símbolo vai dobrado, porque com um só a voz o engole e "cargo" soava "cago". Entre vogais, antes de vogal ("falar alto") e antes de pausa ("por favor.") continua o leve. Em 50 palavras com "r" antes de consoante, 3 vezes cada:
+
+| "r" | acertos do ASR |
+|---|---|
+| leve, como sai do espeak | 125 de 150 |
+| carioca simples | 105 de 150 |
+| **carioca dobrado (atual)** | **138 de 150** |
+
+O que é questão de escrita, e não de som, fica no `pronuncia.js`, que reescreve a palavra antes do espeak: substantivo × verbo sem artigo ("com molho", "conserto de celular"), "para a" sem atropelar, líquido, distinguir, estrangeirismos, nomes ingleses e abreviações de conversa (vc, tb, pq, blz).
+
+A voz fala 7% mais rápido que o padrão do modelo (`length_scale` 0,93 no `cadu.json`, reaplicado pelo `build.sh`), por preferência de ouvido.
 
 As frases do grupo "palavras" de `frases_avaliacao.json` guardam esses casos no `avaliar_voz.py`.
 

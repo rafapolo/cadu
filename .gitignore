@@ -4,3 +4,5 @@ node_modules/
 .DS_Store
 dist/
 __pycache__/
+# notas de trabalho, só locais
+tasks/

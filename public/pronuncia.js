@@ -18,7 +18,25 @@ const nomes = Object.keys(NOMES).join("|");
 const SUBSTANTIVOS = [`(?<=(?<!\\p{L})(?:${ANTES}) )(?:${nomes})`, `(?<!(?<!\\p{L})(?:${DO_VERBO}) )(?:${nomes})(?= d[eoa]s? )`,
   `(?<=^)(?:${nomes})(?=[.!?]?$)`].map(palavra);
 
+// Nomes ingleses comuns aqui que o espeak lê com o acento ou as letras trocadas ("destér", "noá", "jê-jean")
+const ESTRANGEIROS = { aaron: "éron", barney: "bárnei", baxter: "báxter", caleb: "cáleb", calvin: "cálvin", courtney: "córtnei",
+  derek: "dérek", dexter: "déxter", dixon: "díkson", erik: "érik", ethan: "íten", evan: "évan", fisher: "fícher", garrett: "gárret",
+  george: "djórdj", gibbs: "guíbs", harold: "rárold", hayley: "rêilei", hogan: "rôgan", hudson: "rúdson", jacob: "djêicob", janet: "djânet",
+  jean: "djin", jeffrey: "djéfri", judith: "djúdith", katie: "quêiti", kenneth: "quéneth", killer: "quíler",
+  logan: "lôgan", marvin: "márvin", megan: "mégan", mickey: "míqui", mikey: "máiqui", nathan: "nêitan", noah: "nôa",
+  oscar: "óscar", peggy: "pégui", phoebe: "fíbi", riley: "ráilei", shannon: "chénon", sheldon: "chéldon", sherlock: "chérlock",
+  sophie: "sófi", stripper: "estríper" };
+
+// Abreviações de conversa, só em minúsculas: "TB" é terabyte e "MT" é Mato Grosso
+const CONVERSA = { vc: "você", vcs: "vocês", tb: "também", tbm: "também", pq: "porque", blz: "beleza", obg: "obrigado", hj: "hoje",
+  qdo: "quando", vdd: "verdade", msg: "mensagem", msgs: "mensagens", mto: "muito", mt: "muito", td: "tudo", dps: "depois", cmg: "comigo", ctg: "contigo" };
+const tabela = (t, f) => new RegExp(palavra(Object.keys(t).join("|")).source, f);
+
 const TROCAS = [
+  [tabela(CONVERSA, "gu"), p => CONVERSA[p]],
+  [palavra("k{3,}"), "rá rá rá"], [new RegExp(palavra("(?:rs)+").source, "gu"), "risos"],
+  [palavra("hm+|m{3,}"), "hum"], [palavra("sh{2,}"), "xiu"],
+  [tabela(ESTRANGEIROS, "giu"), p => ESTRANGEIROS[p.toLowerCase()]],
   ...SUBSTANTIVOS.map(de => [de, p => NOMES[p.toLowerCase()]]),
   // o espeak dá acento fraco a "para", e antes de artigo a voz o atropela (116 a 128 ms em "para a escola"); com
   // o acento forte, 139 a 186 ms. Só ali: "vou pára casa" passa a soar "para a casa"
@@ -41,7 +59,11 @@ const TROCAS = [
   [palavra("olho(?= d['’]água)"), "ôlho"], [palavra("riachuelo"), "riachuélo"],
   [palavra("ipea"), "ipéa"], [palavra("uerj"), "uérji"],
   [palavra("chloé"), "cloé"], [palavra("margot"), "margô"],
+  // "seca" adjetivo ou substantivo (ê); "ele seca o cabelo" é o verbo
+  [palavra(`(?<!(?<!\\p{L})(?:${DO_VERBO}) )seca(?! (?:[ao]s?|ao|rápido|logo)(?!\\p{L}))`), "sêca"],
+  [palavra("(?<=(?<!\\p{L})(?:o|um|do|no|com) )fecho"), "fêcho"],
   // digitado sem acento
+  [palavra("alguem"), "alguém"], [palavra("ninguem"), "ninguém"], [palavra("tambem"), "também"], [palavra("numero(s?)"), "número$1"],
   [palavra("voce(s?)"), "você$1"], [palavra("nao"), "não"],
   // marcas e termos em inglês
   [palavra("iphone(s?)"), "aifône$1"], [palavra("ipad(s?)"), "aipéd$1"], [palavra("ifood"), "aifúdi"],
@@ -50,7 +72,7 @@ const TROCAS = [
   [palavra("habitat(s?)"), "ábitat$1"], [palavra("tablet(s?)"), "téblet$1"], [palavra("spoiler(s?)"), "spóiler$1"],
   [palavra("derby"), "dérbi"], [palavra("rugby"), "râgbi"], [palavra("thriller(s?)"), "tríler$1"],
   [palavra("yakisoba"), "yakissoba"], [palavra("sommelier"), "someliê"], [palavra("maison"), "mezón"],
-  [palavra("mexico"), "méxico"], [palavra("milk-?shake(s?)"), "milque chêique$1"],
+  [palavra("mexico"), "méxico"], [palavra("hóquei"), "róquei"], [palavra("milk-?shake(s?)"), "milque chêique$1"],
   // a voz engole estes; escritos assim, o ASR passa a ouvir a palavra certa
   [palavra("apt([oa]s?)"), "ápit$1"], [palavra("irmãozinho(s?)"), "irmão zinho$1"],
 ];

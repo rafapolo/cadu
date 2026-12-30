@@ -38,8 +38,19 @@ export function separarFonemas(ipa, ditongos = []) {
 const SONS = { "ɔɪ": ["ɔ", "i"], "aɪ": ["a", "ɪ"], h: ["x"], "ʁ": ["x"], r: ["ɾ"], "ð": ["d"], "θ": ["t"],
   "ə": ["ɐ"], "ʌ": ["ɐ"], "ɜ": ["ɛ"], "ɒ": ["ɔ"] };
 
+// O r de fim de sílaba ("porta", "falar") é o de "rato", como no Rio. Antes de vogal, mesmo na palavra seguinte
+// ("caro", "falar alto"), continua o r leve. Dentro da palavra vai dobrado: com um só a voz o engole ("cargo" soava
+// "cago"), e antes de pausa ("por favor.") fica o leve, que ali soa mais natural. Em 150 palavras soltas o ASR acerta 138 com ele dobrado, 105 com um só e 125 com o r leve.
+const VOGAL = /^[aeiouɐɛɔɪʊəjwʲ]/;
+const fimDeSilaba = (fonemas, i) => !VOGAL.test(fonemas.slice(i + 1).find(x => !/^[ˈˌ ]$/.test(x)) ?? "");
+
 export function trocarSons(fonemas) {
   return fonemas.flatMap((p, i) => {
+    if (p === "ɾ" && fimDeSilaba(fonemas, i)) {
+      const depois = fonemas.slice(i + 1, i + 3).join("");
+      if (/^[ˈˌ]?\p{L}/u.test(depois)) return ["x", "x"];
+      return /^ /.test(depois) ? ["x"] : ["ɾ"];
+    }
     // o r inglês: "trailer" tem o r de "trem"; "rock" e "Harry", o de "rato"
     if (p === "ɹ") return /^[pbtdkɡfv]$/.test(fonemas.slice(0, i).findLast(x => !/^[ˈˌ]$/.test(x)) ?? "") ? ["ɾ"] : ["x"];
     // no fim da frase a voz alonga o último som, e "dói." virava "do-ei": ali o i é semivogal, mais curto

@@ -44,6 +44,16 @@ test("sons que o treino não tem viram o mais próximo que ele tem", () => {
   assert.deepEqual(trocarSons(["t", "ˈ", "ɹ", "a", "ɹ", "i"]), ["t", "ˈ", "ɾ", "a", "x", "i"]);
 });
 
+test("o r de fim de sílaba é o carioca, e entre vogais continua leve", () => {
+  const f = t => fonemizar(t).join("").replace(/[ˈˌ]/g, "");
+  assert.match(f("porta"), /pɔxxtɐ/);
+  assert.match(f("argila"), /axxʒilɐ/);
+  assert.match(f("Por favor."), /^pox favoɾ\.$/);
+  assert.match(f("falar com ela"), /falax k/);
+  assert.match(f("falar alto"), /falaɾ a/);
+  assert.match(f("caro trem"), /kaɾʊ tɾe/);
+});
+
 test("ditongos viram um símbolo só e o til é separado", () => {
   assert.deepEqual(separarFonemas("meɪ̃ (en)aʊ", [["e", "ɪ"], ["a", "ʊ"]]), ["m", "eɪ", "\u0303", " ", "aʊ"]);
 });
