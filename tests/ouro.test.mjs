@@ -1,4 +1,5 @@
-// Retrato de como a voz lê as 3 mil palavras mais comuns e as frases que já deram problema. Uma regra nova
+// Retrato de como a voz lê as 3 mil palavras mais comuns, 3 mil dos textos de dados públicos do rodado e as frases
+// que já deram problema. Uma regra nova
 // de pronúncia quase sempre conserta uma palavra e às vezes estraga outra que ninguém ouviu ("RS" virou "risos",
 // "vou para casa" virou "para a casa"). Aqui toda leitura que mudou aparece na hora, antes de gerar áudio.
 //
@@ -17,7 +18,7 @@ const fonemizar = await criarFonemizador(criarEspeak, await WebAssembly.compile(
 const ler = t => fonemizar(normalizar(t)).join("").normalize("NFC");
 const linhas = p => readFileSync(new URL(p, ouro), "utf8").split("\n").filter(Boolean);
 
-for (const nome of ["palavras", "frases"])
+for (const nome of ["palavras", "rodado", "frases"])
   test(`leituras: ${nome}`, () => {
     const agora = linhas(`${nome}.txt`).map(t => `${t}\t${ler(t)}`);
     if (process.env.ATUALIZAR) return writeFileSync(new URL(`${nome}.tsv`, ouro), agora.join("\n") + "\n");
@@ -37,7 +38,7 @@ test("toda linha das tabelas de pronúncia usa só sons que a voz ouviu bastante
 });
 
 test("sigla só vale em maiúsculas: a mesma palavra em minúsculas não muda", () => {
-  const outras = new Set([...Object.keys(TABELAS.CONVERSA), "datasus"]);
+  const outras = new Set([...Object.keys(TABELAS.CONVERSA), "datasus", "mapbiomas"]);
   const mudou = Object.keys(TABELAS.SIGLAS).map(s => s.toLowerCase()).filter(s => !outras.has(s) && pronunciar(s) !== s + ".");
   assert.deepEqual(mudou, []);
 });

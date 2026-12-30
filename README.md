@@ -62,7 +62,7 @@ npm run navegador                        # a página e o dist/cadu.html falando 
 npm run ouro                             # regrava as leituras de referência (tests/ouro) depois de mudar a pronúncia de propósito
 ```
 
-O `npm ci` liga um gancho de `git push` que roda os testes e os navegadores antes de enviar (~15 s; `--no-verify` pula). O CI repete os dois antes de publicar. `tests/ouro` guarda como a voz lê as 3 mil palavras mais comuns do português e as frases que já deram problema: se uma regra nova mudar qualquer leitura, o teste mostra qual.
+O `npm ci` liga um gancho de `git push` que roda os testes e os navegadores antes de enviar (~15 s; `--no-verify` pula). O CI repete os dois antes de publicar. `tests/ouro` guarda como a voz lê as 3 mil palavras mais comuns do português, 3 mil dos textos do [rodado](https://rodado.xyz) e as frases que já deram problema: se uma regra nova mudar qualquer leitura, o teste mostra qual.
 
 Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3`, para requantizar o modelo `uv` e, para recompilar o runtime reduzido ou o espeak-ng, `cmake` e `ninja` (~11 min no M4 para o runtime, com ~3 GB em `build/`).
 
@@ -154,6 +154,8 @@ O que é questão de escrita, e não de som, fica no `pronuncia.js`, que reescre
 A voz fala 7% mais rápido que o padrão do modelo (`length_scale` 0,93 no `cadu.json`, reaplicado pelo `build.sh`), por preferência de ouvido.
 
 As frases do grupo "palavras" de `frases_avaliacao.json` guardam esses casos no `avaliar_voz.py`.
+
+O L depois de consoante também sumia: "placar" soava "pacar" e "fluminense", "fuminense". Dobrado, o ASR reconhece 74 de 80 leituras de palavras assim, contra 54. O mesmo com o R ("crédito", "quadro") não ajudou (59 de 72 nos dois casos) e ficou de fora.
 
 ### Som de locução
 

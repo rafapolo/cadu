@@ -54,6 +54,12 @@ test("o r de fim de sílaba é o carioca, e entre vogais continua leve", () => {
   assert.match(f("caro trem"), /kaɾʊ tɾe/);
 });
 
+test("o l depois de consoante vai dobrado, senão a voz o engole", () => {
+  const f = t => fonemizar(t).join("").replace(/[ˈˌ]/g, "");
+  assert.match(f("placar"), /pllak/); assert.match(f("fluminense"), /^fllu/); assert.match(f("Eslovênia"), /ezllo/);
+  assert.match(f("alto lar"), /aʊtʊ laɾ/);
+});
+
 test("ditongos viram um símbolo só e o til é separado", () => {
   assert.deepEqual(separarFonemas("meɪ̃ (en)aʊ", [["e", "ɪ"], ["a", "ʊ"]]), ["m", "eɪ", "\u0303", " ", "aʊ"]);
 });

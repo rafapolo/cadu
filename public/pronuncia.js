@@ -40,8 +40,10 @@ const LETRAS = { A: "a", B: "bê", C: "cê", D: "dê", E: "é", F: "éfi", G: "g
 const letras = s => [...s].map(l => LETRAS[l]).join(" ");
 const SIGLAS = {
   // letra por letra
-  ...Object.fromEntries("HHI SIH AIH FPE CNO MGI ICIJ SNGPC IVS CDC CCDC MMC MDC CDD CV DC MC MD CM".split(" ").map(s => [s, letras(s)])),
+  ...Object.fromEntries("HHI SIH AIH FPE CNO MGI ICIJ SNGPC IVS CDC CCDC MMC MDC CDD CV DC MC MD CM CCEE GEE MPE MDE IEGM IFGF IFDM LSPA LDI LDO UHE PCH ONS CEG AMC RREO TI".split(" ").map(s => [s, letras(s)])),
   "IGP-M": letras("IGPM"), "IGP-DI": letras("IGPDI"), "IDH-M": letras("IDHM"), "PCdoB": "pê cê do bê", "UNODC": "uno dê cê",
+  CMED: "cê médi", PTAX: "pê táx", EPE: "épi", IES: "i é éssi", EJA: "éja", GBIF: "gibífi", SISU: "sissú", SISAM: "sissâm", SUSEP: "sussépi",
+  SIGEF: "sijéfi", PEP: "pépi", PNATE: "penáti", IDESP: "idéspi", DETER: "detér", SISDEPEN: "sisdepên", DEPEN: "depên",
   SERPRO: "sérpro", SIOPE: "siópi", SIOPS: "siópis", SIOP: "siópi",
   "SIPNI": "si pê êni i", "SI-PNI": "si pê êni i", "DIRPF": "dir pê éfi",
   // com nome próprio
@@ -54,6 +56,8 @@ const SIGLAS = {
   TIC: "tíqui", SALIC: "salíqui", CONAB: "conábi", PRONAF: "pronáfi", ZARC: "zárqui", SELIC: "séliqui", POF: "pófi", SEEG: "seégui",
   PSOL: "pessól", ONG: "ôngue", ONGs: "ôngues", PIRLS: "pírlis", ESTBAN: "éstiban", PeNSE: "pênsi",
   // bases e ferramentas
+  "Raio-X": "raio xis", "Raio X": "raio xis", "raio-X": "raio xis", "raio X": "raio xis", "Raios X": "raios xis", "raios X": "raios xis", DSEI: "disséi", DSEIs: "disséis", CadÚnico: "cadúnico", ProUni: "proúni",
+  MWh: "mega uóti óra", GWh: "giga uóti óra", TWh: "téra uóti óra", MWmed: "mega uóti médio", MW: "mega uóti", GW: "giga uóti",
   MapBiomas: "mápi biômas", TransfereGov: "transfere góvi", ComprasGov: "compras góvi", OpenSanctions: "ôpen sênquixons",
   SciELO: "siélo", MinC: "mínqui", GitHub: "guitirrâbi", DataSUS: "datassús", Datasus: "datassús", DATASUS: "datassús",
 };
@@ -62,7 +66,7 @@ for (const [k, v] of Object.entries(SIGLAS)) if (/^\p{Lu}{4,}$/u.test(k) && !v.i
 const exata = (s, f = "gu") => new RegExp(palavra(s).source, f);
 const RE_SIGLAS = exata(Object.keys(SIGLAS).sort((a, b) => b.length - a.length).join("|"));
 // plural: "UFs" e "CNPJs" saíam com um S soletrado no fim. As lidas como palavra ("ONGs", "MEIs") o espeak acerta
-const RE_PLURAIS = exata("(UF|UC|ID|IP|MPE|EPI|[B-DF-HJ-NP-TV-Z]{2,})s");
+const RE_PLURAIS = exata("(UF|UC|ID|IP|TI|MPE|EPI|TCE|TRE|[B-DF-HJ-NP-TV-Z]{2,})s");
 
 const TROCAS = [
   [/(?<=\p{Lu})-SUS(?!\p{L})/gu, " sus"], [RE_SIGLAS, p => SIGLAS[p]], [RE_PLURAIS, (_, p) => letras(p) + "s"],
@@ -99,6 +103,8 @@ const TROCAS = [
   // digitado sem acento
   [palavra("alguem"), "alguém"], [palavra("ninguem"), "ninguém"], [palavra("tambem"), "também"], [palavra("numero(s?)"), "número$1"],
   [palavra("voce(s?)"), "você$1"], [palavra("nao"), "não"],
+  [palavra("mapbiomas"), "mápi biômas"], [palavra("escrutínio(s?)"), "escrutíneo$1"], [palavra("(intra|infra)(urban[oa]s?)"), "$1 $2"],
+  [palavra("gini"), "gíni"], [palavra("greenpeace"), "grimpíssi"], [palavra("bahamas"), "baâmas"], [palavra("poxoréu"), "pochoréu"],
   // marcas e termos em inglês
   [palavra("iphone(s?)"), "aifône$1"], [palavra("ipad(s?)"), "aipéd$1"], [palavra("ifood"), "aifúdi"],
   [palavra("smartphone(s?)"), "smartfône$1"], [palavra("linkedin"), "linquedín"], [palavra("bluetooth"), "blutúfi"],

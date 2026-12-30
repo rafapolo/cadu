@@ -53,6 +53,8 @@ export function trocarSons(fonemas) {
       if (/^[ˈˌ]?\p{L}/u.test(depois)) return ["x", "x"];
       return /^ /.test(depois) ? ["x"] : ["ɾ"];
     }
+    // o l de "flora", "placar", "clima", "Eslovênia" também some com um só ("fora", "pacar"): 54 de 80 no ASR, contra 74 dobrado
+    if (p === "l" && /^[pbtdkɡfvsz]$/.test(fonemas[i - 1] ?? "")) return ["l", "l"];
     // o r inglês: "trailer" tem o r de "trem"; "rock" e "Harry", o de "rato"
     if (p === "ɹ") return /^[pbtdkɡfv]$/.test(fonemas.slice(0, i).findLast(x => !/^[ˈˌ]$/.test(x)) ?? "") ? ["ɾ"] : ["x"];
     // no fim da frase a voz alonga o último som, e "dói." virava "do-ei": ali o i é semivogal, mais curto
