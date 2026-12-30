@@ -1,0 +1,43 @@
+{
+  "_": "Frases fora do corpus de treino. 'fala' é o que uma pessoa diria; sem ela, vale o próprio texto.",
+  "texto": [
+    { "t": "A vizinha da esquina cozinha feijoada toda quarta-feira." },
+    { "t": "O menino correu pela praia até a maré subir." },
+    { "t": "Ninguém imaginava que a chuva duraria a semana inteira." },
+    { "t": "Minha tia copia as receitas num caderno de capa amarela." },
+    { "t": "O trem atrasou, mas a viagem foi tranquila e muito bonita." },
+    { "t": "Ela combina camisa listrada com calça xadrez." },
+    { "t": "O mecânico conserta bicicletas numa garagem apertada." },
+    { "t": "Quando o sol baixa, a praça enche de gente." },
+    { "t": "A professora explicou a matéria com paciência e bom humor." },
+    { "t": "Os passarinhos cantam na mangueira antes de amanhecer." },
+    { "t": "Você quer café com leite ou prefere um suco de laranja?" },
+    { "t": "Que saudade da fazenda, do cheiro de terra molhada!" },
+    { "t": "O governo anunciou mudanças na educação pública." },
+    { "t": "A orquestra ensaia no teatro municipal durante a tarde." },
+    { "t": "Meu avô guarda fotografias antigas numa caixa de madeira." },
+    { "t": "A enfermeira trabalha de madrugada e descansa de manhã." },
+    { "t": "Não esqueça de trancar a porta quando sair." },
+    { "t": "A lagoa estava calma, sem vento e sem barulho." },
+    { "t": "Os alunos organizaram uma exposição sobre a Amazônia." },
+    { "t": "Aquela padaria vende o melhor pão de queijo da cidade." }
+  ],
+  "numeros": [
+    { "t": "A obra custou R$ 2,5 milhões.", "fala": "a obra custou dois vírgula cinco milhões de reais" },
+    { "t": "Paguei R$ 37,90 no almoço.", "fala": "paguei trinta e sete reais e noventa centavos no almoço" },
+    { "t": "O prêmio foi de R$ 1 milhão.", "fala": "o prêmio foi de um milhão de reais" },
+    { "t": "Comprei 2 maçãs e 22 laranjas na feira.", "fala": "comprei duas maçãs e vinte e duas laranjas na feira" },
+    { "t": "Mais de 1.200 pessoas foram ao show.", "fala": "mais de mil e duzentas pessoas foram ao show" },
+    { "t": "A reunião começa às 14h30 do dia 15/3.", "fala": "a reunião começa às quatorze horas e trinta do dia quinze de março" },
+    { "t": "O apartamento tem 50 m² e fica no 11º andar.", "fala": "o apartamento tem cinquenta metros quadrados e fica no décimo primeiro andar" },
+    { "t": "Hoje a mínima foi de -5 °C na serra.", "fala": "hoje a mínima foi de menos cinco graus celsius na serra" },
+    { "t": "D. Pedro II nasceu no séc. XIX.", "fala": "dom pedro segundo nasceu no século dezenove" },
+    { "t": "O Dr. J. Silva mora na Av. Brasil, apto. 3.", "fala": "o doutor jota silva mora na avenida brasil apartamento três" },
+    { "t": "Troquei 5 lâmpadas da sala.", "fala": "troquei cinco lâmpadas da sala" },
+    { "t": "A inflação subiu 0,5% em dezembro.", "fala": "a inflação subiu zero vírgula cinco por cento em dezembro" },
+    { "t": "Use 1/2 xícara de açúcar e 3/4 de leite.", "fala": "use meia xícara de açúcar e três quartos de leite" },
+    { "t": "O time venceu por 3x1 no domingo.", "fala": "o time venceu por três a um no domingo" },
+    { "t": "Atendemos das 9h às 18h, de segunda a sexta.", "fala": "atendemos das nove horas às dezoito horas de segunda a sexta" },
+    { "t": "O caminhão levava 200 caixas de 10 kg.", "fala": "o caminhão levava duzentas caixas de dez quilos" }
+  ]
+}

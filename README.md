@@ -19,7 +19,7 @@ O cadu resolve isso rodando um modelo neural de verdade **dentro da página**:
 - **Grátis e sem backend**: basta hospedagem estática (até GitHub Pages). Não há conta, chave nem custo por uso.
 - **Offline** depois da 1ª visita.
 - **Rápido**: o primeiro som sai em ~0,2–0,3 s, e a geração roda a ~17–28× o tempo real num notebook.
-- **Feito para pt-BR**: um normalizador lê "R$ 3,50", "14h30", "25/12", "Dr." e ordinais do jeito que um brasileiro falaria.
+- **Feito para pt-BR**: um normalizador lê "R$ 2,5 milhões", "14h30", "25/12", "2 maçãs", "50 m²" e "Dr." do jeito que um brasileiro falaria.
 
 O nome vem da voz **cadu** do [Piper](https://github.com/rhasspy/piper), treinada com um dataset pt-BR aberto (CC0). Ela é uma das vozes brasileiras mais naturais com licença livre.
 
@@ -53,10 +53,11 @@ Sem `npm link`, use `node bin/cadu.mjs …` ou `npm run falar -- "texto"`. Para 
 bash scripts/build.sh                    # regenera dist/cadu.html; só baixa algo se faltar arquivo em public/
 python3 scripts/servir.py                # http://localhost:8931
 python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service worker já faz isso sozinho)
-npm test                                 # normalizador, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
+uv run scripts/avaliar_voz.py            # um ASR brasileiro transcreve a voz e confere o WER (~2 min; baixa 0,67 GB na 1ª vez)
+npm test                                 # normalizador, fonemas, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
 ```
 
-Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3`, para requantizar o modelo `uv` e, para recompilar o runtime reduzido, `cmake` e `ninja` (~11 min no M4, ~3 GB em `build/`).
+Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3`, para requantizar o modelo `uv` e, para recompilar o runtime reduzido ou o espeak-ng, `cmake` e `ninja` (~11 min no M4 para o runtime, com ~3 GB em `build/`).
 
 ## Sem servidor (duplo clique)
 
@@ -67,7 +68,7 @@ Comparado com a versão servida, há três diferenças. Ele roda na thread princ
 | | `public/` com servidor estático | `dist/cadu.html` |
 |---|---|---|
 | Precisa de servidor | estático, qualquer um, sem backend de TTS | não |
-| Download | ~17,1 MB (gzip), cacheado | 38 MB, um arquivo |
+| Download | ~17,3 MB (gzip), cacheado | 38 MB, um arquivo |
 | Worker / threads | sim / até 4 (COOP/COEP via service worker) | não / 1 |
 | 1º som (M4) | 0,2–0,3 s | ~0,5 s |
 
@@ -88,7 +89,7 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 
 - `falar()` precisa ser chamada a partir de um clique na primeira vez, porque o navegador só libera o áudio depois de um gesto do usuário.
 - A fonemização e a inferência rodam num Web Worker (`cadu-worker.js`), então a página não trava.
-- O texto é lido frase por frase. A 1ª frase é fonemizada sozinha, para o primeiro som sair logo, e o worker gera no máximo 2 frases à frente da que está tocando: mudar a velocidade ou interromper não desperdiça processamento.
+- O texto é lido frase por frase. O worker gera no máximo 2 frases à frente da que está tocando: mudar a velocidade ou interromper não desperdiça processamento.
 - O modelo fica no Cache API depois do 1º download. Se trocar algum arquivo de `public/models` ou `public/vendor`, suba a constante `CACHE` em `cadu-worker.js`, senão o navegador continua usando a cópia antiga.
 - A demo registra `sw.js`, um service worker que adiciona COOP/COEP (→ `crossOriginIsolated` → até 4 threads, mesmo no GitHub Pages) e guarda tudo para funcionar offline. Na 1ª visita a página recarrega uma vez para passar a ser controlada por ele.
 
@@ -97,14 +98,29 @@ voz.pausar(); voz.continuar(); voz.parar(); voz.estado; // "parado" | "falando" 
 | | antes (página do Desktop) | agora |
 |---|---|---|
 | Modelo | fp32, 63 MB | **int8 + fp16, 18,8 MB** (gzip 14,1 MB) |
-| Fonemizador espeak-ng | 18,1 MB (≈100 línguas) | **0,74 MB** (só pt-BR, fonemas idênticos) |
+| Fonemizador espeak-ng | 18,7 MB (≈100 línguas), versão errada para a voz | **1,5 MB** num arquivo só, **fonemas iguais aos do treino** |
 | onnxruntime-web | 1.18, CDN | **1.31.1 compilado só com os 56 operadores do modelo** (8,2 MB, gzip 2,4 MB) |
-| **Download total (gzip)** | ~80 MB | **~17,1 MB** (28,6 MB descomprimido) |
+| **Download total (gzip)** | ~80 MB | **~17,3 MB** (28,6 MB descomprimido) |
 | Thread principal | inferência travava a UI | Web Worker |
-| Fonemizador | baixado e recompilado por frase | compilado 1×, uma instância por texto |
+| Fonemizador | baixado e recompilado por frase | uma instância só, criada no carregamento |
 | 1º som (M4, 1 thread) | 0,59 s | 0,39–0,49 s |
 | 1º som (M4, 4 threads) | — | **0,15–0,21 s**, 23–28× tempo real |
-| Texto | cru | normalizado: R$, horas, datas, %, ordinais, unidades, abreviações |
+| Texto | cru | normalizado: dinheiro, horas, datas, gênero dos números, unidades, telefones, abreviações |
+
+### Fonemas iguais aos do treino
+
+A voz só conhece os símbolos que viu no treino. Ela foi treinada com o espeak-ng que o Piper atual usa, mas até dezembro de 2026 o site usava um mais antigo, que emite `æ` e `y` (nenhum dos dois existe no treino), escreve as nasais com `ŋ` em vez do til e não junta os ditongos. Resultado: "cozinha" soava "cozinhe".
+
+O `scripts/espeak_wasm.sh` compila para WASM o commit exato do espeak-ng que o [piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) fixa, com o dicionário pt (mais en, fr e it, que ele usa em palavras estrangeiras) dentro do próprio `.wasm`. O `scripts/conferir_fonemas.mjs` fonemiza as 1.150 frases do dataset da voz e compara com a contagem que o treino gravou em `cadu.json`: **84.623 fonemas, diferença zero**. Se trocar o modelo, rode-o de novo.
+
+Para medir o efeito, o `scripts/avaliar_voz.py` faz o cadu falar 36 frases que não estão no treino, 3 vezes cada, e um ASR ajustado para pt-BR ([Parakeet TAGARELA](https://huggingface.co/alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx)) transcreve:
+
+| WER | fonemizador e normalizador antigos | atuais |
+|---|---|---|
+| 20 frases de texto comum | 8,8% | **2,1%** |
+| 16 frases com números, datas, dinheiro e siglas | 15,1% | **1,8%** |
+
+Em 97 frases do próprio dataset, só a troca do fonemizador levou o WER de 6,5% para 3,2%; as gravações do locutor dão 2,7%. O WER mede se a fala é compreensível, não se é natural, e as frases com números foram escolhidas a partir de erros conhecidos.
 
 ### Quantização
 
@@ -134,34 +150,38 @@ public/
   cadu.js            API (classe Cadu + falar)
   cadu-worker.js     worker: espeak-ng WASM + onnxruntime-web
   sw.js              service worker: COOP/COEP (multithread) + cache offline
+  fonemas.js         texto → fonemas → ids, igual ao Piper do treino
   normalizar.js      normalização pt-BR + divisão em frases (função pura)
   audio.js           pausa conforme a pontuação + rampa de 8 ms nas bordas (sem estalos)
   index.html         demo
   manifest.webmanifest, icon-*.png, sitemap.xml   instalável como app + descoberta por buscadores
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)
   vendor/ort-cadu/   onnxruntime-web 1.31.1 (WASM) só com os ops do modelo     (gerado)
-  vendor/piper/      piper_phonemize (espeak-ng) só com pt-BR                 (gerado)
+  vendor/espeak/     espeak-ng em WASM, com o dicionário pt-BR embutido        (gerado)
 scripts/
   build.sh           prepara tudo
   quantizar.py       int8 em enc_p + flow, resto guardado em fp16
-  enxugar_espeak.py  reempacota o .data do emscripten só com pt-BR
+  espeak_wasm.sh     compila o espeak-ng do treino da voz para WASM (ponte em espeak_ponte.c)
+  conferir_fonemas.mjs  confere que o fonemizador gera os fonemas do treino; --texto mostra a IPA (diagnóstico)
+  avaliar_voz.py     teste de regressão da voz com ASR, sobre frases_avaliacao.json
   testar_quantizacao.py  comparação fp32 × variantes int8/fp16 (diagnóstico)
   ort_reduzido.sh    compila o onnxruntime-web só com os operadores de ort_ops.config
   comparar_ort.mjs   confere que dois builds do ORT geram o mesmo áudio (diagnóstico)
   servir.py          servidor estático com MIME certo e --threads
 bin/cadu.mjs         CLI (fala ou grava MP3)
-tests/               normalizar, audio (+ links ?fala=/?b64=), cli
+tests/               normalizar, fonemas, audio (+ links ?fala=/?b64=), cli
 .github/workflows/pages.yml  testa e publica public/ no GitHub Pages (só quando o site/código muda)
 ```
 
 ## Licenças
 
 - **Voz cadu**: dataset CC0 ([MODEL_CARD](public/models/MODEL_CARD)). O modelo vem de [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR/cadu/medium).
-- **espeak-ng / piper_phonemize**: **GPL-3.0**. Distribuir o `.wasm` e o `.data` num site conta como distribuição, então o código-fonte dessa parte precisa estar disponível.
+- **espeak-ng**: **GPL-3.0**. Distribuir o `.wasm` num site conta como distribuição, então o código-fonte dessa parte precisa estar disponível: é o [espeak-ng](https://github.com/espeak-ng/espeak-ng) no commit fixado em `scripts/espeak_wasm.sh`, mais `scripts/espeak_ponte.c`.
 - **onnxruntime-web**: MIT.
 
 ## Próximos passos possíveis
 
 - **`--minimal_build` do onnxruntime**, com o modelo convertido para o formato `.ort`. Tiraria o parser de ONNX e os otimizadores do runtime, à custa de mudar o formato do modelo publicado.
 - ~~**Brotli/zstd**~~: não compensa. O GitHub Pages só serve gzip, mesmo quando o navegador aceita `br`/`zstd`. Com brotli -11, o modelo cairia só de 14,1 para ~13,3 MB. Para isso, seria preciso publicar os arquivos já comprimidos e descomprimir em JS, com um decodificador próprio, travando a CPU no carregamento.
-- **Trocar o espeak-ng (GPL) por um G2P pt-BR próprio em JS**, o que deixaria tudo com licença permissiva.
+- **Trocar o espeak-ng (GPL) por um G2P pt-BR próprio em JS**, o que deixaria tudo com licença permissiva. Ele teria de imitar o espeak-ng fonema a fonema, senão a voz volta a receber símbolos que não conhece.
+- **Ajustar a voz (fine-tune)**: só se ainda sobrar um defeito que o treino resolva. O dataset CC0 do locutor (~1,7 h) já foi todo usado, e o TAGARELA não serve para esta voz: áudio de 16 kHz, milhares de locutores e licença não comercial.
