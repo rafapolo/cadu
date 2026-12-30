@@ -42,6 +42,7 @@ const SIGLAS = {
   // letra por letra
   ...Object.fromEntries("HHI SIH AIH FPE CNO MGI ICIJ SNGPC IVS CDC CCDC MMC MDC CDD CV DC MC MD CM".split(" ").map(s => [s, letras(s)])),
   "IGP-M": letras("IGPM"), "IGP-DI": letras("IGPDI"), "IDH-M": letras("IDHM"), "PCdoB": "pê cê do bê", "UNODC": "uno dê cê",
+  SERPRO: "sérpro", SIOPE: "siópi", SIOPS: "siópis", SIOP: "siópi",
   "SIPNI": "si pê êni i", "SI-PNI": "si pê êni i", "DIRPF": "dir pê éfi",
   // com nome próprio
   MCMV: "minha casa minha vida", LTDA: "limitada", PNADC: "penádi contínua",
@@ -83,7 +84,8 @@ const TROCAS = [
   [palavra("(?<=(?<!\\p{L})(?:a|à) )sede(?= (?:d[ao]s?|em|n[ao]s?|social|própria|administrativa|central|nacional|regional|principal|fica)(?!\\p{L}))"), "séde"],
   [palavra("(?<=(?<!\\p{L})(?:na|nova|antiga|atual|cuja|futura) )sede"), "séde"],
   // o substantivo; "não meta", "se meta" são do verbo meter
-  [palavra("(?<!(?<!\\p{L})(?:não|nunca|se|me|te|lhe) )meta"), "méta"],
+  [palavra("(?<!(?<!\\p{L})(?:não|nunca|se|me|te|lhe) )meta"), "méta"], [palavra("metas"), "métas"], [palavra("(?<=[a-zà-ú]-)sede"), "séde"],
+  [palavra("desgoverno"), "desgovêrno"], [palavra("(?<!(?<!\\p{L})eu (?:me )?)apego"), "apêgo"], [palavra("envies(a|am|e|em|o)"), "enviés$1"],
   // o talher; "vou colher" e "colher flores" são o verbo
   [palavra("colher(?= de (?:chá|sopa|sobremesa|café|pau|servir))"), "colhér"],
   [palavra("colheres"), "colhéres"],
@@ -109,6 +111,9 @@ const TROCAS = [
   // a voz engole estes; escritos assim, o ASR passa a ouvir a palavra certa
   [palavra("apt([oa]s?)"), "ápit$1"], [palavra("irmãozinho(s?)"), "irmão zinho$1"],
 ];
+
+/** As tabelas de palavra → como se lê, para os testes conferirem cada linha. */
+export const TABELAS = { NOMES, ESTRANGEIROS, CONVERSA, SIGLAS };
 
 /** Dicionário do projeto, { "palavra": "como se lê" }, no formato de TROCAS. Vale antes das regras daqui; as
  *  expressões mais longas primeiro, para "São João del Rei" ganhar de "João". */

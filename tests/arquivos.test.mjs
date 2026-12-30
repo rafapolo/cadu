@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { ARQUIVOS, TOTAL } from "../public/arquivos.js";
 
 test("tamanhos do manifesto batem com os arquivos de public/ (senão o % de carregamento erra)", () => {
@@ -23,4 +24,24 @@ test("dist/cadu.html junta os módulos num script só: nenhum nome de topo pode 
         vistos.set(n, nome);
       }
     }
+});
+
+test("arquivo baixado mudou → CACHE do worker também: senão quem já visitou fica com a cópia antiga", () => {
+  const h = createHash("sha256");
+  for (const { caminho } of ARQUIVOS) h.update(readFileSync(new URL(`../public/${caminho}`, import.meta.url)));
+  const agora = { cache: readFileSync(new URL("../public/cadu-worker.js", import.meta.url), "utf8").match(/CACHE = "(cadu-v\d+)"/)[1], sha256: h.digest("hex") };
+  const arq = new URL("./ouro/cache.json", import.meta.url), antes = JSON.parse(readFileSync(arq, "utf8"));
+  // o tamanho não basta: o modelo arredondado de dezembro tem exatamente os bytes do anterior
+  if (agora.sha256 !== antes.sha256) assert.notEqual(agora.cache, antes.cache, "suba CACHE em public/cadu-worker.js");
+  if (process.env.ATUALIZAR) return writeFileSync(arq, JSON.stringify(agora, null, 2) + "\n");
+  assert.deepEqual(agora, antes, "npm run ouro regrava tests/ouro/cache.json");
+});
+
+test("navegador, CLI e arquivo único dão o mesmo acabamento ao som", () => {
+  for (const p of ["public/cadu-worker.js", "bin/cadu.mjs", "scripts/arquivo_template.html"]) {
+    const s = readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+    for (const f of ["normalizar", "masterizar", "suavizar", "ritmo", "pausaApos"])
+      if (!(p.includes("worker") && /normalizar|pausaApos/.test(f))) assert.match(s, new RegExp(`\\b${f}\\(`), `${p} não chama ${f}`);
+  }
+  assert.match(readFileSync(new URL("../public/cadu.js", import.meta.url), "utf8"), /pausaApos\([^)]+\], [^)]+\]\)/);
 });

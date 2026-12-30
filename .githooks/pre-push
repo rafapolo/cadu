@@ -1,0 +1,10 @@
+#!/bin/sh
+# Antes de cada push: os testes e a página em dois navegadores, ao mesmo tempo (~15 s). Pular: git push --no-verify
+[ -d node_modules ] || { echo "pre-push: rode npm ci"; exit 1; }
+t=$(mktemp) || exit 1
+npm test --silent > "$t" 2>&1 & testes=$!
+if command -v uv > /dev/null; then uv run --quiet scripts/navegador.py; nav=$?; else nav=0; fi
+wait $testes; ok=$?
+[ $ok = 0 ] || grep -E "✖|mudaram|Error" "$t" | head -30
+rm -f "$t"
+[ $ok = 0 ] && [ $nav = 0 ]

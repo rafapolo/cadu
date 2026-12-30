@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     # README, scripts de build e diagnóstico não mudam o site nem os testes
-    paths: ["public/**", "bin/**", "tests/**", "package.json", "package-lock.json", ".github/workflows/pages.yml"]
+    paths: ["public/**", "bin/**", "tests/**", "scripts/arquivo_template.html", "scripts/navegador.py", "package.json", "package-lock.json", ".github/workflows/pages.yml"]
   pull_request:
-    paths: ["public/**", "bin/**", "tests/**", "package.json", "package-lock.json", ".github/workflows/pages.yml"]
+    paths: ["public/**", "bin/**", "tests/**", "scripts/arquivo_template.html", "scripts/navegador.py", "package.json", "package-lock.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,15 +26,23 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
 
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx run --spec playwright playwright install --with-deps chromium webkit
+      - run: pipx run scripts/navegador.py
+
   deploy:
-    needs: test
+    needs: [test, navegador]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
-    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v7
         with: { sparse-checkout: public }
@@ -42,4 +50,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with: { path: public }
       - id: d
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # o Pages às vezes recusa sem motivo ("try again later"): mais uma tentativa antes de falhar
+      - if: steps.d.outcome == 'failure'
+        run: sleep 60
+      - id: d2
+        if: steps.d.outcome == 'failure'
         uses: actions/deploy-pages@v5

@@ -9,6 +9,9 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
+    "ouro": "ATUALIZAR=1 node --test tests/ouro.test.mjs tests/arquivos.test.mjs && git diff --stat tests/ouro",
+    "navegador": "uv run scripts/navegador.py",
+    "prepare": "git config core.hooksPath .githooks || true",
     "build": "bash scripts/build.sh",
     "serve": "python3 scripts/servir.py",
     "falar": "node bin/cadu.mjs"

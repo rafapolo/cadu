@@ -58,7 +58,11 @@ python3 scripts/servir.py --threads      # COOP/COEP pelo servidor (o service wo
 uv run scripts/avaliar_voz.py            # um ASR brasileiro transcreve a voz e confere o WER (~2 min; baixa 0,67 GB na 1ª vez)
 uv run scripts/varrer_texto.py texto.txt # acha num texto real as palavras que a voz fala mal
 npm test                                 # normalizador, fonemas, pausas/rampas, links ?fala=/?b64= e o CLI de ponta a ponta (~6 s)
+npm run navegador                        # a página e o dist/cadu.html falando em chromium e webkit (~15 s); --vivo confere o site publicado
+npm run ouro                             # regrava as leituras de referência (tests/ouro) depois de mudar a pronúncia de propósito
 ```
+
+O `npm ci` liga um gancho de `git push` que roda os testes e os navegadores antes de enviar (~15 s; `--no-verify` pula). O CI repete os dois antes de publicar. `tests/ouro` guarda como a voz lê as 3 mil palavras mais comuns do português e as frases que já deram problema: se uma regra nova mudar qualquer leitura, o teste mostra qual.
 
 Todos os arquivos que o site usa (modelo int8, onnxruntime-web, fonemizador) estão versionados em `public/`, e o site não busca nada em CDN: tudo sai do próprio repositório/GitHub Pages. O `build.sh` só vai à rede (jsDelivr, Hugging Face) para recriar um arquivo que esteja faltando. Nesse caso precisa de `curl`, `python3`, para requantizar o modelo `uv` e, para recompilar o runtime reduzido ou o espeak-ng, `cmake` e `ninja` (~11 min no M4 para o runtime, com ~3 GB em `build/`).
 
