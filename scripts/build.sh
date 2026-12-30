@@ -15,6 +15,12 @@ baixar() { [ -s "$2" ] || { echo "↓ $(basename "$2")"; curl -fsSL -o "$2.part"
 
 # 1. modelo: o fp32 (63 MB) só é baixado para quantizar, e só se o int8 não existir
 baixar "$HF/pt_BR-cadu-medium.onnx.json" public/models/cadu.json
+# ritmo escolhido de ouvido: 7% mais rápido que o padrão do Piper (1.0)
+python3 - <<'PY'
+import pathlib, re
+p = pathlib.Path("public/models/cadu.json")
+p.write_text(re.sub(r'"length_scale": [\d.]+', '"length_scale": 0.93', p.read_text()))
+PY
 baixar "$HF/MODEL_CARD"                  public/models/MODEL_CARD
 if [ ! -s public/models/cadu-int8.onnx ]; then
   baixar "$HF/pt_BR-cadu-medium.onnx" "$TMP/cadu-fp32.onnx"

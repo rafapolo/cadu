@@ -42,6 +42,8 @@ export function trocarSons(fonemas) {
   return fonemas.flatMap((p, i) => {
     // o r inglês: "trailer" tem o r de "trem"; "rock" e "Harry", o de "rato"
     if (p === "ɹ") return /^[pbtdkɡfv]$/.test(fonemas.slice(0, i).findLast(x => !/^[ˈˌ]$/.test(x)) ?? "") ? ["ɾ"] : ["x"];
+    // no fim da frase a voz alonga o último som, e "dói." virava "do-ei": ali o i é semivogal, mais curto
+    if (p === "ɔɪ" && !fonemas.slice(i + 1).some(x => /\p{L}/u.test(x))) return ["ɔ", "j"];
     return Object.hasOwn(SONS, p) ? SONS[p] : [p];
   });
 }

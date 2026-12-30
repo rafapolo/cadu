@@ -11,7 +11,7 @@
   "num_speakers": 1,
   "inference": {
     "noise_scale": 0.5,
-    "length_scale": 1.0,
+    "length_scale": 0.93,
     "noise_w": 0.333
   },
   "phoneme_id_map": {

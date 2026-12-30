@@ -39,7 +39,8 @@ test("os acertos de pronúncia só usam fonemas do treino", () => {
 test("sons que o treino não tem viram o mais próximo que ele tem", () => {
   const texto = "Niterói. Isso dói. Os lençóis do herói. A joia. Rock, Harry, trailer, Hollywood, South Park, the, first, girl, golf, rouge, flush, Carl.";
   assert.deepEqual([...new Set(fonemizar(texto))].filter(p => (cfg.phoneme_counts[p] ?? 0) < 25 && !/[?!]/.test(p)), []);
-  assert.match(fonemizar("Niterói").join("|"), /ˈ\|ɔ\|i\|\.$/);
+  assert.match(fonemizar("Niterói").join("|"), /ˈ\|ɔ\|j\|\.$/);
+  assert.match(fonemizar("Isso dói muito").join("|"), /ˈ\|ɔ\|i\| /);
   assert.deepEqual(trocarSons(["t", "ˈ", "ɹ", "a", "ɹ", "i"]), ["t", "ˈ", "ɾ", "a", "x", "i"]);
 });
 
