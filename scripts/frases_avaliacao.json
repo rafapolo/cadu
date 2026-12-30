@@ -55,6 +55,9 @@
     { "t": "Os três rapazes foram para a escola." },
     { "t": "Vou para casa." },
     { "t": "O líquido caiu no chão." },
-    { "t": "Ela é bilíngue." }
+    { "t": "Ela é bilíngue." },
+    { "t": "O programa MCMV entregou casas.", "fala": "O programa Minha Casa Minha Vida entregou casas." },
+    { "t": "Todas as UFs responderam." },
+    { "t": "A Conab divulgou a safra." }
   ]
 }

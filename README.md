@@ -145,7 +145,7 @@ O "r" de fim de sílaba ("porta", "falar com") é o carioca, o mesmo de "rato". 
 | carioca simples | 105 de 150 |
 | **carioca dobrado (atual)** | **138 de 150** |
 
-O que é questão de escrita, e não de som, fica no `pronuncia.js`, que reescreve a palavra antes do espeak: substantivo × verbo sem artigo ("com molho", "conserto de celular"), "para a" sem atropelar, líquido, distinguir, estrangeirismos, nomes ingleses e abreviações de conversa (vc, tb, pq, blz).
+O que é questão de escrita, e não de som, fica no `pronuncia.js`, que reescreve a palavra antes do espeak: substantivo × verbo sem artigo ("com molho", "conserto de celular"), "para a" sem atropelar, líquido, distinguir, estrangeirismos, nomes ingleses, abreviações de conversa (vc, tb, pq, blz) e siglas de dados públicos, que o espeak embaralhava ("MCMV" saía "2905"; "IGP-M", "i gê pê mil"; "UFs", "u efe esse").
 
 A voz fala 7% mais rápido que o padrão do modelo (`length_scale` 0,93 no `cadu.json`, reaplicado pelo `build.sh`), por preferência de ouvido.
 

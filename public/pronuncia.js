@@ -32,7 +32,39 @@ const CONVERSA = { vc: "você", vcs: "vocês", tb: "também", tbm: "também", pq
   qdo: "quando", vdd: "verdade", msg: "mensagem", msgs: "mensagens", mto: "muito", mt: "muito", td: "tudo", dps: "depois", cmg: "comigo", ctg: "contigo" };
 const tabela = (t, f) => new RegExp(palavra(Object.keys(t).join("|")).source, f);
 
+// Siglas e bases de dados que o espeak embaralha: "MCMV" virava 2905 (romano), "IGP-M", "i gê pê mil", e "CNEFE",
+// uma sílaba impossível. Como se diz no Brasil: palavra quando é palavra, letra por letra quando não é. Só com esta
+// grafia (maiúsculas), porque "sia", "tic" e "pof" soltos são outra coisa.
+const LETRAS = { A: "a", B: "bê", C: "cê", D: "dê", E: "é", F: "éfi", G: "gê", H: "agá", I: "i", J: "jóta", K: "cá", L: "éli", M: "êmi",
+  N: "êni", O: "ó", P: "pê", Q: "quê", R: "érri", S: "éssi", T: "tê", U: "u", V: "vê", W: "dábliu", X: "xis", Y: "ípsilon", Z: "zê" };
+const letras = s => [...s].map(l => LETRAS[l]).join(" ");
+const SIGLAS = {
+  // letra por letra
+  ...Object.fromEntries("HHI SIH AIH FPE CNO MGI ICIJ SNGPC IVS CDC CCDC MMC MDC CDD CV DC MC MD CM".split(" ").map(s => [s, letras(s)])),
+  "IGP-M": letras("IGPM"), "IGP-DI": letras("IGPDI"), "IDH-M": letras("IDHM"), "PCdoB": "pê cê do bê", "UNODC": "uno dê cê",
+  "SIPNI": "si pê êni i", "SI-PNI": "si pê êni i", "DIRPF": "dir pê éfi",
+  // com nome próprio
+  MCMV: "minha casa minha vida", LTDA: "limitada", PNADC: "penádi contínua",
+  // palavra
+  PNAD: "penádi", PNAE: "penái", CNAE: "quinái", CNES: "quinés", CNIS: "quinís", CNEFE: "quinéfi", CNEP: "quinépi", CFEM: "cefém",
+  SNIS: "isnís", INEP: "inépi", IDEB: "idébi", SAEB: "saébi", FUNDEB: "fundébi", SINESP: "sinéspi", IEPS: "iépis",
+  CEAP: "ceápi", CEAPS: "ceápis", SIVEP: "sivépi", SIGTAP: "siguitápi", SICONV: "sicônvi", SICONFI: "sicônfi", SIAFI: "siáfi",
+  CAUC: "cáuqui", CAPAG: "capági", SICAF: "sicáfi", INMET: "inméti", SIMET: "siméti", CETIC: "cetíqui",
+  TIC: "tíqui", SALIC: "salíqui", CONAB: "conábi", PRONAF: "pronáfi", ZARC: "zárqui", SELIC: "séliqui", POF: "pófi", SEEG: "seégui",
+  PSOL: "pessól", ONG: "ôngue", ONGs: "ôngues", PIRLS: "pírlis", ESTBAN: "éstiban", PeNSE: "pênsi",
+  // bases e ferramentas
+  MapBiomas: "mápi biômas", TransfereGov: "transfere góvi", ComprasGov: "compras góvi", OpenSanctions: "ôpen sênquixons",
+  SciELO: "siélo", MinC: "mínqui", GitHub: "guitirrâbi", DataSUS: "datassús", Datasus: "datassús", DATASUS: "datassús",
+};
+// "Ideb", "Inep", "Conab": as que são palavra também aparecem só com a inicial maiúscula
+for (const [k, v] of Object.entries(SIGLAS)) if (/^\p{Lu}{4,}$/u.test(k) && !v.includes(" ")) SIGLAS[k[0] + k.slice(1).toLowerCase()] ??= v;
+const exata = (s, f = "gu") => new RegExp(palavra(s).source, f);
+const RE_SIGLAS = exata(Object.keys(SIGLAS).sort((a, b) => b.length - a.length).join("|"));
+// plural: "UFs" e "CNPJs" saíam com um S soletrado no fim. As lidas como palavra ("ONGs", "MEIs") o espeak acerta
+const RE_PLURAIS = exata("(UF|UC|ID|IP|MPE|EPI|[B-DF-HJ-NP-TV-Z]{2,})s");
+
 const TROCAS = [
+  [/(?<=\p{Lu})-SUS(?!\p{L})/gu, " sus"], [RE_SIGLAS, p => SIGLAS[p]], [RE_PLURAIS, (_, p) => letras(p) + "s"],
   [tabela(CONVERSA, "gu"), p => CONVERSA[p]],
   [palavra("k{3,}"), "rá rá rá"], [new RegExp(palavra("(?:rs)+").source, "gu"), "risos"],
   [palavra("hm+|m{3,}"), "hum"], [palavra("sh{2,}"), "xiu"],
@@ -72,6 +104,7 @@ const TROCAS = [
   [palavra("habitat(s?)"), "ábitat$1"], [palavra("tablet(s?)"), "téblet$1"], [palavra("spoiler(s?)"), "spóiler$1"],
   [palavra("derby"), "dérbi"], [palavra("rugby"), "râgbi"], [palavra("thriller(s?)"), "tríler$1"],
   [palavra("yakisoba"), "yakissoba"], [palavra("sommelier"), "someliê"], [palavra("maison"), "mezón"],
+  [palavra("dashboard(s?)"), "déchibórdi$1"], [palavra("dataset(s?)"), "dataséti$1"], [palavra("parquet"), "parquê"],
   [palavra("mexico"), "méxico"], [palavra("hóquei"), "róquei"], [palavra("milk-?shake(s?)"), "milque chêique$1"],
   // a voz engole estes; escritos assim, o ASR passa a ouvir a palavra certa
   [palavra("apt([oa]s?)"), "ápit$1"], [palavra("irmãozinho(s?)"), "irmão zinho$1"],

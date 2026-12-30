@@ -36,6 +36,10 @@ for (const [frase, esperado] of [
   ["Dexter e Noah.", "déxter e nôa."], ["O Jeanne.", "O Jeanne."],
   ["A terra seca.", "A terra sêca."], ["Ela seca o cabelo.", "Ela seca o cabelo."], ["Seca a louça.", "Seca a louça."],
   ["O fecho da bolsa.", "O fêcho da bolsa."], ["Eu fecho a porta.", "Eu fecho a porta."], ["Ninguem viu alguem.", "ninguém viu alguém."],
+  // siglas do rodado: só na grafia da sigla
+  ["O MCMV e o IGP-M.", "O minha casa minha vida e o i gê pê êmi."], ["As UFs e os CNPJs.", "As u éfis e os cê êni pê jótas."],
+  ["O INEP e o Ideb.", "O inépi e o idébi."], ["SIH-SUS, PNAD.", "éssi i agá sus, penádi."], ["O tic nervoso, a sia.", "O tic nervoso, a sia."],
+  ["As ONGs do MapBiomas.", "As ôngues do mápi biômas."], ["Os MEIs do IBGE.", "Os MEIs do IBGE."], ["Dom Pedro II, século XIX.", "Dom Pedro II, século XIX."],
   ["Bom…", "Bom."], ["Sei lá...", "Sei lá."],
   ["Título sem ponto\n", "Título sem ponto."],
   ["primeira parte,", "primeira parte,"], ["(entre parênteses.)", "(entre parênteses.)"],
