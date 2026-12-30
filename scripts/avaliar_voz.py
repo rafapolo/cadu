@@ -22,7 +22,7 @@ import jiwer
 from ouvido import canonico, carregar_asr, falar, forma
 
 R = Path(__file__).resolve().parent.parent
-LIMITE = {"texto": 0.05, "numeros": 0.06, "palavras": 0.08}  # folga sobre o medido no README
+LIMITE = {"texto": 0.05, "numeros": 0.06, "palavras": 0.08, "soltas": 0.12}  # folga sobre o medido no README
 ap = argparse.ArgumentParser()
 ap.add_argument("--cli", type=Path, default=R / "bin/cadu.mjs")
 ap.add_argument("--sorteios", type=int, default=3)

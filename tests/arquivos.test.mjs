@@ -40,7 +40,7 @@ test("arquivo baixado mudou → CACHE do worker também: senão quem já visitou
 test("navegador, CLI e arquivo único dão o mesmo acabamento ao som", () => {
   for (const p of ["public/cadu-worker.js", "bin/cadu.mjs", "scripts/arquivo_template.html"]) {
     const s = readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-    for (const f of ["normalizar", "masterizar", "suavizar", "ritmo", "pausaApos"])
+    for (const f of ["normalizar", "falarFrase", "pausaApos"])
       if (!(p.includes("worker") && /normalizar|pausaApos/.test(f))) assert.match(s, new RegExp(`\\b${f}\\(`), `${p} não chama ${f}`);
   }
   assert.match(readFileSync(new URL("../public/cadu.js", import.meta.url), "utf8"), /pausaApos\([^)]+\], [^)]+\]\)/);

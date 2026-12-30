@@ -123,7 +123,7 @@ A voz só conhece os símbolos que viu no treino. Ela foi treinada com o espeak-
 
 O `scripts/espeak_wasm.sh` compila para WASM o commit exato do espeak-ng que o [piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) fixa, com o dicionário pt (mais en, fr e it, que ele usa em palavras estrangeiras) dentro do próprio `.wasm`. O `scripts/conferir_fonemas.mjs` fonemiza as 1.150 frases do dataset da voz e compara com a contagem que o treino gravou em `cadu.json`: **84.623 fonemas, diferença zero**. Se trocar o modelo, rode-o de novo.
 
-Para medir o efeito, o `scripts/avaliar_voz.py` faz o cadu falar 36 frases que não estão no treino, 3 vezes cada, e um ASR ajustado para pt-BR ([Parakeet TAGARELA](https://huggingface.co/alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx)) transcreve:
+Para medir o efeito, o `scripts/avaliar_voz.py` faz o cadu falar frases que não estão no treino, 3 vezes cada, e um ASR ajustado para pt-BR ([Parakeet TAGARELA](https://huggingface.co/alefiury/parakeet-tdt-0.6b-v3-ptBR-TAGARELA-onnx)) transcreve:
 
 | WER | fonemizador e normalizador antigos | atuais |
 |---|---|---|
@@ -155,7 +155,13 @@ A voz fala 7% mais rápido que o padrão do modelo (`length_scale` 0,93 no `cadu
 
 As frases do grupo "palavras" de `frases_avaliacao.json` guardam esses casos no `avaliar_voz.py`.
 
-O L depois de consoante também sumia: "placar" soava "pacar" e "fluminense", "fuminense". Dobrado, o ASR reconhece 74 de 80 leituras de palavras assim, contra 54. O mesmo com o R ("crédito", "quadro") não ajudou (59 de 72 nos dois casos) e ficou de fora.
+O L depois de consoante também sumia: "placar" soava "pacar" e "fluminense", "fuminense". Um espaço antes do L resolve (24 de 24 leituras no ASR, contra 20 com um só) e o deixa claro e curto, como no Rio. Dobrado, o ASR também acerta tudo, mas de ouvido soa a Portugal, assim como o L escuro. O R só é dobrado depois de D ou C e logo após a sílaba forte ("pedra" soava "peda"; "Acre", "aqui"): 30 de 33 leituras, contra 25. Nos outros casos ("crédito", "ladrão") não ajuda. "Quinhentos" soava "bem" ou "duzentos" e é dito "quinientos": 15 de 15, contra 2.
+
+### Palavra solta
+
+A voz treinou com frases inteiras, e sozinha uma palavra saía torta: "Três." soava "teso" e "Seis.", "fez". Falas de até 2 palavras são geradas depois de um apoio ("Então eu falei:"), que o `tirarApoio`, em `audio.js`, corta na pausa dos dois-pontos. Em 712 frases do dia a dia, mais da metade delas de uma ou duas palavras, as leituras certas no ASR foram de 500 para 654; esses números incluem os acertos de L, R e "quinhentos". O grupo "soltas" do `avaliar_voz.py` guarda esses casos.
+
+Ainda saem mal: "metropolitanos" e "napolitanos" (perdem uma sílaba), "Cem." e "Mil." sozinhos, "rã" e "Ivã".
 
 ### Som de locução
 
@@ -215,7 +221,7 @@ public/
   fonemas.js         texto → fonemas → ids, igual ao Piper do treino
   pronuncia.js       acertos do que o espeak lê errado ("a sede da empresa", "meta", "iPhone") e fim de frase
   normalizar.js      normalização pt-BR + divisão em frases (função pura)
-  audio.js           pausa conforme a pontuação e o fim de parágrafo + rampa de 8 ms nas bordas (sem estalos)
+  audio.js           frase → som pronto: apoio da palavra solta, finalização, pausa conforme a pontuação e o fim de parágrafo + rampa de 8 ms nas bordas (sem estalos)
   index.html         demo
   manifest.webmanifest, icon-*.png, sitemap.xml   instalável como app + descoberta por buscadores
   models/            cadu-int8.onnx, cadu.json, MODEL_CARD                    (gerados pelo build)

@@ -53,8 +53,17 @@ export function trocarSons(fonemas) {
       if (/^[ˈˌ]?\p{L}/u.test(depois)) return ["x", "x"];
       return /^ /.test(depois) ? ["x"] : ["ɾ"];
     }
-    // o l de "flora", "placar", "clima", "Eslovênia" também some com um só ("fora", "pacar"): 54 de 80 no ASR, contra 74 dobrado
-    if (p === "l" && /^[pbtdkɡfvsz]$/.test(fonemas[i - 1] ?? "")) return ["l", "l"];
+    // o l de "flora", "placar", "clima" some com um só ("fora", "pacar"). Com um espaço antes ele sai claro e curto, como no
+    // Rio, sem pausa; dobrado o ASR também entende, mas soa a Portugal, assim como o l escuro (ɫ)
+    if (p === "l" && /^[pbtdkɡfvsz]$/.test(fonemas[i - 1] ?? "")) return [" ", "l"];
+    // o r de "pedra", "quadro", "Acre", logo depois da sílaba forte, também some ("peda", "aqui"): 30 de 33 dobrado, contra 25.
+    // Antes dela ("ladrão") dobrar atrapalha
+    if (p === "ɾ" && /^[dk]$/.test(fonemas[i - 1] ?? "") && fonemas[i - 3] === "ˈ") return ["ɾ", "ɾ"];
+    // "faltou" soava "fotou" (3 de 10); com o ditongo separado, 10 de 10. Nos outros "au" separar não ajuda
+    if (p === "aʊ" && fonemas[i + 1] === "t" && /^f$/.test(fonemas.slice(0, i).findLast(x => !/^[ˈˌ]$/.test(x)) ?? "")) return ["a", "w"];
+    // "quinhentos" soava "bem" ou "duzentos" (2 de 15): dito "quinientos", 15 de 15. Aqui, e não em pronuncia.js, porque
+    // "500" quem escreve por extenso é o espeak
+    if (p === "ɲ" && fonemas.slice(0, i).filter(x => !/^[ˈˌ]$/.test(x)).slice(-2).join("") === "ki" && fonemas.slice(i + 1, i + 6).join("") === "ˈe\u0303nt") return ["n", "i", "ʲ"];
     // o r inglês: "trailer" tem o r de "trem"; "rock" e "Harry", o de "rato"
     if (p === "ɹ") return /^[pbtdkɡfv]$/.test(fonemas.slice(0, i).findLast(x => !/^[ˈˌ]$/.test(x)) ?? "") ? ["ɾ"] : ["x"];
     // no fim da frase a voz alonga o último som, e "dói." virava "do-ei": ali o i é semivogal, mais curto

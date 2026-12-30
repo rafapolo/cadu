@@ -2,7 +2,7 @@
 import * as ort from "./vendor/ort-cadu/ort.wasm.min.mjs";
 import criarEspeak from "./vendor/espeak/espeak.mjs";
 import { criarFonemizador, paraIds } from "./fonemas.js";
-import { masterizar, ritmo, suavizar } from "./audio.js";
+import { falarFrase } from "./audio.js";
 import { ARQUIVOS, TOTAL } from "./arquivos.js";
 
 const base = new URL("./", import.meta.url).href;
@@ -101,8 +101,7 @@ async function falar({ id, frases, de = 0, velocidade }) {
     if (i - tocando > ADIANTE) await esperarVez(i, id);
     if (id !== atual) return;
     const t = performance.now();
-    const bruto = await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala * ritmo(frases[i]));
-    const pcm = suavizar(masterizar(bruto, cfg.audio.sample_rate), cfg.audio.sample_rate);
+    const pcm = await falarFrase(frases[i], { fonemizar, gerar, mapa: cfg.phoneme_id_map, sr: cfg.audio.sample_rate, escala });
     if (id !== atual) return;
     enviar({ tipo: "audio", id, i, pcm, segundos: (performance.now() - t) / 1000 }, [pcm.buffer]);
   }

@@ -11,8 +11,8 @@ import { spawnSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import * as ort from "onnxruntime-node";
 import { Mp3Encoder } from "@breezystack/lamejs";
-import { masterizar, pausaApos, ritmo, suavizar } from "../public/audio.js";
-import { criarFonemizador, paraIds } from "../public/fonemas.js";
+import { falarFrase, pausaApos } from "../public/audio.js";
+import { criarFonemizador } from "../public/fonemas.js";
 import criarEspeak from "../public/vendor/espeak/espeak.mjs";
 
 const pub = new URL("../public/", import.meta.url);
@@ -52,15 +52,17 @@ const fonemizar = await criarFonemizador(criarEspeak,
 const sr = cfg.audio.sample_rate;
 const frases = dividirFrases(normalizar(texto));
 const escala = cfg.inference.length_scale / velocidade;
-const partes = [];
-for (const [i, frase] of frases.entries()) {
-  const ids = paraIds(fonemizar(frase), cfg.phoneme_id_map);
+async function gerar(ids, escala) {
   const out = await sessao.run({
     input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
     input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
-    scales: new ort.Tensor("float32", Float32Array.of(cfg.inference.noise_scale, escala * ritmo(frase), cfg.inference.noise_w), [3]),
+    scales: new ort.Tensor("float32", Float32Array.of(cfg.inference.noise_scale, escala, cfg.inference.noise_w), [3]),
   });
-  partes.push(suavizar(op.cru ? out.output.data : masterizar(out.output.data, sr), sr));
+  return out.output.data;
+}
+const partes = [];
+for (const [i, frase] of frases.entries()) {
+  partes.push(await falarFrase(frase, { fonemizar, gerar, mapa: cfg.phoneme_id_map, sr, escala, cru: op.cru }));
   if (i < frases.length - 1) partes.push(new Float32Array(Math.round(sr * pausaApos(frases[i], frases[i + 1]) / velocidade)));
 }
 

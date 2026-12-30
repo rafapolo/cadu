@@ -1,4 +1,39 @@
-// Acabamento do áudio gerado, compartilhado pelo navegador (worker) e pelo CLI. Funções puras.
+// Da frase ao som pronto, compartilhado pelo navegador (worker), pelo CLI e pelo dist/cadu.html.
+import { paraIds } from "./fonemas.js";
+
+// A voz treinou com frases inteiras. Sozinha, uma palavra sai torta ("Três." soava "teso", "Seis.", "fez"), então
+// falas de até 2 palavras são geradas depois deste apoio, que é cortado na pausa dos dois-pontos. No ASR, 25
+// palavras soltas: 46 de 50 com apoio, contra 23 a 26 sem. A partir de 3 palavras não faz falta.
+const APOIO = "Então eu falei:";
+export const precisaApoio = frase => (frase.match(/[\p{L}\d]+/gu)?.length ?? 0) <= 2;
+
+/** Tira o apoio: corta na primeira pausa de verdade (a dos dois-pontos passa de 200 ms, e dentro do
+ *  apoio nenhuma consoante cala mais de 60). Devolve null se não a achar. */
+export function tirarApoio(pcm, sr, escala = 1) {
+  const h = Math.round(sr * 0.005), nivel = [];
+  for (let i = 0; i + h <= pcm.length; i += h) {
+    let s = 0;
+    for (let k = i; k < i + h; k++) s += pcm[k] * pcm[k];
+    nivel.push(Math.sqrt(s / h));
+  }
+  const quieto = nivel.reduce((m, x) => Math.max(m, x), 0) * 0.03, minimo = 28 * escala; // blocos de 5 ms: 130 ms na velocidade normal
+  let i = nivel.findIndex(x => x > quieto * 2), calado = 0;
+  for (; i >= 0 && i < nivel.length; i++) {
+    if (nivel[i] < quieto) { calado++; continue; }
+    if (calado >= minimo) return pcm.slice(Math.max(i - Math.min(calado, 7), 0) * h); // 35 ms antes: o ataque da consoante é baixo
+    calado = 0;
+  }
+  return null;
+}
+
+/** Uma frase → som finalizado. `gerar(ids, escala)` roda o modelo; `cru` pula a finalização. */
+export async function falarFrase(frase, { fonemizar, gerar, mapa, sr, escala, cru = false }) {
+  const fonemas = fonemizar(frase), e = escala * ritmo(frase);
+  let pcm = null;
+  if (precisaApoio(frase)) pcm = tirarApoio(await gerar(paraIds([...fonemizar(APOIO), " ", ...fonemas], mapa), e), sr, e);
+  pcm ??= await gerar(paraIds(fonemas, mapa), e);
+  return suavizar(cru ? pcm : masterizar(pcm, sr), sr);
+}
 
 // Começo de frase que muda de assunto ou contrapõe: o locutor respira antes.
 const VIRADA = /^(?:mas|porém|contudo|entretanto|no entanto|já|agora|além disso|por outro lado|enquanto isso|por fim|em resumo|ou seja)(?!\p{L})/iu;

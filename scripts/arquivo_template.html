@@ -105,7 +105,7 @@ async function ler() {
     if (id !== execucao) return;
     await respirar();                       // deixa a interface atualizar entre as frases
     const tg = performance.now();
-    const pcm = suavizar(masterizar(await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala * ritmo(frases[i])), sr), sr);
+    const pcm = await falarFrase(frases[i], { fonemizar, gerar, mapa: cfg.phoneme_id_map, sr, escala });
     if (id !== execucao) return;
     geracao += (performance.now() - tg) / 1000; audio += pcm.length / sr;
     const buf = ctx.createBuffer(1, pcm.length, sr); buf.copyToChannel(pcm, 0);

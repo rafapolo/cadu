@@ -103,7 +103,7 @@ const TROCAS = [
   // digitado sem acento
   [palavra("alguem"), "alguém"], [palavra("ninguem"), "ninguém"], [palavra("tambem"), "também"], [palavra("numero(s?)"), "número$1"],
   [palavra("voce(s?)"), "você$1"], [palavra("nao"), "não"],
-  [palavra("mapbiomas"), "mápi biômas"], [palavra("escrutínio(s?)"), "escrutíneo$1"], [palavra("(intra|infra)(urban[oa]s?)"), "$1 $2"],
+  [palavra("conluio(s?)"), "con luio$1"], [palavra("mapbiomas"), "mápi biômas"], [palavra("escrutínio(s?)"), "escrutíneo$1"], [palavra("(intra|infra)(urban[oa]s?)"), "$1 $2"],
   [palavra("gini"), "gíni"], [palavra("greenpeace"), "grimpíssi"], [palavra("bahamas"), "baâmas"], [palavra("poxoréu"), "pochoréu"],
   // marcas e termos em inglês
   [palavra("iphone(s?)"), "aifône$1"], [palavra("ipad(s?)"), "aipéd$1"], [palavra("ifood"), "aifúdi"],
