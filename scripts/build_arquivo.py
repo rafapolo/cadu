@@ -11,26 +11,25 @@ R = Path(__file__).resolve().parent.parent
 b64 = lambda p: base64.b64encode((R / p).read_bytes()).decode()
 seguro = lambda s: s.replace("</script", "<\\/script")
 
-normalizar = (R / "public/normalizar.js").read_text()
-normalizar = re.sub(r"^export ", "", normalizar, flags=re.M)
+sem_export = lambda p: re.sub(r"^export ", "", (R / p).read_text(), flags=re.M)
 
 dados = {
     "cfg": json.loads((R / "public/models/cadu.json").read_text()),
     "modelo": b64("public/models/cadu-int8.onnx"),
     "ortWasm": b64("public/vendor/ort-cadu/ort-wasm-simd-threaded.wasm"),
     "ortGlue": (R / "public/vendor/ort-cadu/ort-wasm-simd-threaded.mjs").read_text(),
-    "fonWasm": b64("public/vendor/piper/piper_phonemize.wasm"),
-    "fonData": b64("public/vendor/piper/piper_phonemize_ptbr.data"),
+    "fonWasm": b64("public/vendor/espeak/espeak.wasm"),
 }
 
 html = (R / "scripts/arquivo_template.html").read_text()
 for marca, conteudo in {
     # a cola do fonemizador é a mesma do worker, sem o "export" final (aqui roda como script clássico)
-    "/*FONEMIZADOR*/": re.sub(r"\s*export default createPiperPhonemize;\s*$", "\n",
-                              (R / "public/vendor/piper/piper_phonemize_ptbr.mjs").read_text()),
+    "/*FONEMIZADOR*/": re.sub(r"\s*export default criarEspeak;\s*$", "\n",
+                              (R / "public/vendor/espeak/espeak.mjs").read_text()),
     "/*ORT*/": (R / "scripts/vendor/ort.wasm.min.js").read_text(),
     "/*DADOS*/": json.dumps(dados, ensure_ascii=False),
-    "/*NORMALIZAR*/": normalizar,
+    "/*NORMALIZAR*/": sem_export("public/normalizar.js"),
+    "/*FONEMAS*/": sem_export("public/fonemas.js"),
 }.items():
     assert marca in html, marca
     html = html.replace(marca, seguro(conteudo), 1)

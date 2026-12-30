@@ -1,18 +1,19 @@
 // Worker do cadu: fonemiza (espeak-ng WASM) e gera áudio (onnxruntime-web) fora da thread principal.
 import * as ort from "./vendor/ort-cadu/ort.wasm.min.mjs";
-import createPiperPhonemize from "./vendor/piper/piper_phonemize_ptbr.mjs";
+import criarEspeak from "./vendor/espeak/espeak.mjs";
+import { criarFonemizador, paraIds } from "./fonemas.js";
 import { suavizar } from "./audio.js";
 import { ARQUIVOS, TOTAL } from "./arquivos.js";
 
 const base = new URL("./", import.meta.url).href;
 // O modelo fica no Cache API. Ao trocar qualquer arquivo baixado (ex.: requantizar o modelo),
 // suba esta versão, senão o navegador continua usando a cópia antiga.
-const CACHE = "cadu-v4";
+const CACHE = "cadu-v5";
 caches.keys().then(ks => ks.filter(k => /^cadu-v\d+$/.test(k) && k !== CACHE).forEach(k => caches.delete(k))).catch(() => {});
 // Quantas frases gerar à frente da que está tocando: o resto espera, então mudar a velocidade
 // ou interromper não joga trabalho fora.
 const ADIANTE = 2;
-let cfg, sessao, wasmFon, dadosFon, atual = 0, tocando = 0, acordar = null;
+let cfg, sessao, fonemizar, atual = 0, tocando = 0, acordar = null;
 
 const enviar = (msg, transfer) => postMessage(msg, transfer);
 
@@ -49,28 +50,6 @@ async function baixar({ caminho }) {
   return buf.buffer;
 }
 
-// Uma instância do fonemizador por lote de frases; o .wasm e o .data são baixados/compilados só uma vez.
-function fonemizar(frases) {
-  return new Promise((resolve, reject) => {
-    const saida = [];
-    createPiperPhonemize({
-      instantiateWasm: (imports, ok) => { WebAssembly.instantiate(wasmFon, imports).then(i => ok(i, wasmFon)); return {}; },
-      getPreloadedPackage: () => dadosFon,
-      print: linha => { saida.push(JSON.parse(linha).phonemes); if (saida.length === frases.length) resolve(saida); },
-      printErr: m => console.warn("[cadu] espeak:", m),
-    }).then(m => m.callMain(["-l", cfg.espeak.voice, "--input",
-      JSON.stringify(frases.map(text => ({ text }))), "--espeak_data", "/espeak-ng-data"]))
-      .catch(reject);
-  });
-}
-
-function paraIds(fonemas) {
-  const mapa = cfg.phoneme_id_map, ids = [...mapa["^"], ...mapa["_"]];
-  for (const p of fonemas) if (mapa[p]) ids.push(...mapa[p], ...mapa["_"]);
-  ids.push(...mapa["$"]);
-  return ids;
-}
-
 async function gerar(ids, escala) {
   const out = await sessao.run({
     input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
@@ -90,20 +69,19 @@ async function iniciar() {
     if ((await Promise.all(ARQUIVOS.map(a => cache.match(base + a.caminho)))).every(Boolean)) BAIXAR = 0.15;
   } catch {}
   enviar({ tipo: "progresso", etapa: "baixando", n: 0, total: TOTAL, de: 0, ate: 0, ms: 0 });
-  const [c, wasm, dados, ortWasm, onnx] = await Promise.all(ARQUIVOS.map(baixar));
+  const [c, wasm, ortWasm, onnx] = await Promise.all(ARQUIVOS.map(baixar));
   marcar("arquivos");
   cfg = JSON.parse(new TextDecoder().decode(c));
-  dadosFon = dados;
   ort.env.wasm.wasmBinary = ortWasm;
   // o fonemizador compila em paralelo com a sessão do modelo, que é a etapa mais demorada
   etapa("preparando", BAIXAR, 0.93, 900);
-  [wasmFon, sessao] = await Promise.all([
-    WebAssembly.compile(wasm),
+  [fonemizar, sessao] = await Promise.all([
+    WebAssembly.compile(wasm).then(m => criarFonemizador(criarEspeak, m, cfg)),
     ort.InferenceSession.create(onnx, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }),
   ]);
   marcar("sessao");
   etapa("aquecendo", 0.93, 1, 250);
-  await gerar(paraIds((await fonemizar(["Oi."]))[0]), 1); // aquecimento
+  await gerar(paraIds(fonemizar("Oi."), cfg.phoneme_id_map), 1); // aquecimento
   marcar("aquecimento");
   enviar({ tipo: "pronto", segundos: (performance.now() - t0) / 1000, sr: cfg.audio.sample_rate,
     threads: ort.env.wasm.numThreads, tempos });
@@ -115,20 +93,15 @@ const esperarVez = (i, id) => new Promise(ok => {
 });
 
 // Gera a partir da frase `de` (usado para retomar com outra velocidade no meio da fala).
-// A 1ª frase é fonemizada sozinha para o primeiro som sair sem esperar o texto inteiro.
 async function falar({ id, frases, de = 0, velocidade }) {
   if (id !== atual) return;
   tocando = de;
-  const primeira = fonemizar([frases[de]]);
-  const resto = de + 1 < frases.length ? primeira.then(() => fonemizar(frases.slice(de + 1))) : null;
   const escala = cfg.inference.length_scale / (velocidade || 1);
   for (let i = de; i < frases.length; i++) {
     if (i - tocando > ADIANTE) await esperarVez(i, id);
     if (id !== atual) return;
-    const fonemas = i === de ? (await primeira)[0] : (await resto)[i - de - 1];
-    if (id !== atual) return;
     const t = performance.now();
-    const pcm = suavizar(await gerar(paraIds(fonemas), escala), cfg.audio.sample_rate);
+    const pcm = suavizar(await gerar(paraIds(fonemizar(frases[i]), cfg.phoneme_id_map), escala), cfg.audio.sample_rate);
     if (id !== atual) return;
     enviar({ tipo: "audio", id, i, pcm, segundos: (performance.now() - t) / 1000 }, [pcm.buffer]);
   }

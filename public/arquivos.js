@@ -4,8 +4,7 @@
 // tests/arquivos.test.mjs confere que estes tamanhos batem com os arquivos de public/.
 export const ARQUIVOS = [
   { caminho: "models/cadu.json", rotulo: "config", bytes: 6256 },
-  { caminho: "vendor/piper/piper_phonemize.wasm", rotulo: "fonemizador", bytes: 635212 },
-  { caminho: "vendor/piper/piper_phonemize_ptbr.data", rotulo: "dicionário", bytes: 737176 },
+  { caminho: "vendor/espeak/espeak.wasm", rotulo: "fonemizador", bytes: 1476745 },
   { caminho: "vendor/ort-cadu/ort-wasm-simd-threaded.wasm", rotulo: "runtime", bytes: 8242908 },
   { caminho: "models/cadu-int8.onnx", rotulo: "modelo", bytes: 18830926 },
 ];

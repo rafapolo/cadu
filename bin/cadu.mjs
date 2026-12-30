@@ -12,6 +12,8 @@ import { parseArgs } from "node:util";
 import * as ort from "onnxruntime-node";
 import { Mp3Encoder } from "@breezystack/lamejs";
 import { pausaApos, suavizar } from "../public/audio.js";
+import { criarFonemizador, paraIds } from "../public/fonemas.js";
+import criarEspeak from "../public/vendor/espeak/espeak.mjs";
 
 const pub = new URL("../public/", import.meta.url);
 const arq = p => new URL(p, pub);
@@ -35,42 +37,19 @@ if (!texto.trim()) { console.error("cadu: texto vazio"); process.exit(1); }
 if (!(velocidade >= 0.5 && velocidade <= 2)) { console.error("cadu: velocidade inválida"); process.exit(1); }
 
 const { normalizar, dividirFrases } = await import(arq("normalizar.js"));
-// A cola do emscripten é um ES module para o navegador, mas no Node usa require/__dirname:
-// roda o mesmo código como função CommonJS.
-const createPiperPhonemize = new Function("require", "__dirname", "__filename",
-  readFileSync(arq("vendor/piper/piper_phonemize_ptbr.mjs"), "utf8").replace(/export default createPiperPhonemize;\s*$/, "")
-  + "\nreturn createPiperPhonemize;")((await import("node:module")).createRequire(import.meta.url), "/", "/piper.js");
-
 const cfg = JSON.parse(readFileSync(arq("models/cadu.json"), "utf8"));
 const sessao = await ort.InferenceSession.create(readFileSync(arq("models/cadu-int8.onnx")),
   { intraOpNumThreads: Math.min(4, cpus().length), graphOptimizationLevel: "all" });
 
-const wasmFon = await WebAssembly.compile(readFileSync(arq("vendor/piper/piper_phonemize.wasm")));
-const dadosFon = readFileSync(arq("vendor/piper/piper_phonemize_ptbr.data"));
-const fonemizar = frases => new Promise((resolve, reject) => {
-  const saida = [];
-  createPiperPhonemize({
-    instantiateWasm: (imports, ok) => { WebAssembly.instantiate(wasmFon, imports).then(i => ok(i, wasmFon)); return {}; },
-    getPreloadedPackage: () => dadosFon.buffer.slice(dadosFon.byteOffset, dadosFon.byteOffset + dadosFon.byteLength),
-    print: linha => { saida.push(JSON.parse(linha).phonemes); if (saida.length === frases.length) resolve(saida); },
-    printErr: () => {},
-  }).then(m => m.callMain(["-l", cfg.espeak.voice, "--input",
-    JSON.stringify(frases.map(text => ({ text }))), "--espeak_data", "/espeak-ng-data"])).catch(reject);
-});
-
-const mapa = cfg.phoneme_id_map;
-const paraIds = fonemas => {
-  const ids = [...mapa["^"], ...mapa["_"]];
-  for (const p of fonemas) if (mapa[p]) ids.push(...mapa[p], ...mapa["_"]);
-  return [...ids, ...mapa["$"]];
-};
+const fonemizar = await criarFonemizador(criarEspeak,
+  await WebAssembly.compile(readFileSync(arq("vendor/espeak/espeak.wasm"))), cfg);
 
 const sr = cfg.audio.sample_rate;
 const frases = dividirFrases(normalizar(texto));
 const escala = cfg.inference.length_scale / velocidade;
 const partes = [];
-for (const [i, fonemas] of (await fonemizar(frases)).entries()) {
-  const ids = paraIds(fonemas);
+for (const [i, frase] of frases.entries()) {
+  const ids = paraIds(fonemizar(frase), cfg.phoneme_id_map);
   const out = await sessao.run({
     input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
     input_lengths: new ort.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
