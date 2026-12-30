@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import criarEspeak from "../public/vendor/espeak/espeak.mjs";
-import { criarFonemizador, separarFonemas, trocarNaoTreinados, paraIds } from "../public/fonemas.js";
+import { criarFonemizador, separarFonemas, trocarSons, paraIds } from "../public/fonemas.js";
 
 const pub = new URL("../public/", import.meta.url);
 const cfg = JSON.parse(readFileSync(new URL("models/cadu.json", pub), "utf8"));
@@ -40,7 +40,7 @@ test("sons que o treino não tem viram o mais próximo que ele tem", () => {
   const texto = "Niterói. Isso dói. Os lençóis do herói. A joia. Rock, Harry, trailer, Hollywood, South Park, the, first, girl, golf, rouge, flush, Carl.";
   assert.deepEqual([...new Set(fonemizar(texto))].filter(p => (cfg.phoneme_counts[p] ?? 0) < 25 && !/[?!]/.test(p)), []);
   assert.match(fonemizar("Niterói").join("|"), /ˈ\|ɔ\|i\|\.$/);
-  assert.deepEqual(trocarNaoTreinados(["t", "ˈ", "ɹ", "a", "ɹ", "i"]), ["t", "ˈ", "ɾ", "a", "x", "i"]);
+  assert.deepEqual(trocarSons(["t", "ˈ", "ɹ", "a", "ɹ", "i"]), ["t", "ˈ", "ɾ", "a", "x", "i"]);
 });
 
 test("ditongos viram um símbolo só e o til é separado", () => {

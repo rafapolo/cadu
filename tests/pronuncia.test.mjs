@@ -18,6 +18,8 @@ for (const [frase, esperado] of [
   ["De que forma?", "De que forma?"],
   ["Meu iPhone e dois iPads.", "Meu aifône e dois aipéds."],
   ["A metade da metalúrgica.", "A metade da metalúrgica."],
+  ["Olho d'Água das Flores.", "ôlho d'Água das Flores."], ["O IPEA e a UERJ.", "O ipéa e a uérji."],
+  ["Voce vem? Vocês não.", "você vem? Vocês não."],
   ["Bom…", "Bom."], ["Sei lá...", "Sei lá."],
   ["Título sem ponto\n", "Título sem ponto."],
   ["primeira parte,", "primeira parte,"], ["(entre parênteses.)", "(entre parênteses.)"],

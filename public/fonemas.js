@@ -5,7 +5,7 @@
 import { pronunciar } from "./pronuncia.js";
 
 /** Cria o fonemizador a partir da cola do espeak (criarEspeak) e do .wasm já compilado. Com `cru`, sai
- *  exatamente o que o Piper usou no treino, sem os acertos de pronuncia.js nem de trocarNaoTreinados. */
+ *  exatamente o que o Piper usou no treino, sem os acertos de pronuncia.js nem de trocarSons. */
 export async function criarFonemizador(criarEspeak, wasm, cfg, { cru = false } = {}) {
   const m = await criarEspeak({
     instantiateWasm: (imports, ok) => { WebAssembly.instantiate(wasm, imports).then(i => ok(i, wasm)); return {}; },
@@ -14,7 +14,7 @@ export async function criarFonemizador(criarEspeak, wasm, cfg, { cru = false } =
   const r = m.ccall("iniciar", "number", ["string"], [cfg.espeak.voice]);
   if (r !== 0) throw new Error(`espeak-ng não iniciou (${r})`);
   const separar = frase => separarFonemas(m.ccall("fonemizar", "string", ["string"], [frase]), cfg.vowel_clusters);
-  return cru ? separar : frase => trocarNaoTreinados(separar(pronunciar(frase)));
+  return cru ? separar : frase => trocarSons(separar(pronunciar(frase)));
 }
 
 /** IPA → lista de fonemas: tira as marcas de troca de língua "(en)", decompõe os acentos (o til vira
@@ -33,14 +33,16 @@ export function separarFonemas(ipa, ditongos = []) {
 // Símbolos que têm id no modelo, mas que o treino não viu (ou viu até 3 vezes em 84 mil): a voz os fala de
 // qualquer jeito. "Isso dói" soava "isso dou", porque nenhuma frase do dataset tem "ói". Cada um vira o som
 // treinado mais próximo, como um brasileiro diria. "ɔ"+"i" ficou melhor que "ɔ"+"ɪ" no ASR (41 × 38 de 42).
-const NAO_TREINADOS = { "ɔɪ": ["ɔ", "i"], h: ["x"], "ʁ": ["x"], r: ["ɾ"], "ð": ["d"], "θ": ["t"],
+// O "aɪ" existe no treino (221 vezes), mas some em muitas palavras ("Taipas" soava "tapas"): separado, o ASR
+// acerta 51 de 66, contra 30. Com "eɪ", "aʊ" e "ŋ" separar não ajudou.
+const SONS = { "ɔɪ": ["ɔ", "i"], "aɪ": ["a", "ɪ"], h: ["x"], "ʁ": ["x"], r: ["ɾ"], "ð": ["d"], "θ": ["t"],
   "ə": ["ɐ"], "ʌ": ["ɐ"], "ɜ": ["ɛ"], "ɒ": ["ɔ"] };
 
-export function trocarNaoTreinados(fonemas) {
+export function trocarSons(fonemas) {
   return fonemas.flatMap((p, i) => {
     // o r inglês: "trailer" tem o r de "trem"; "rock" e "Harry", o de "rato"
     if (p === "ɹ") return /^[pbtdkɡfv]$/.test(fonemas.slice(0, i).findLast(x => !/^[ˈˌ]$/.test(x)) ?? "") ? ["ɾ"] : ["x"];
-    return Object.hasOwn(NAO_TREINADOS, p) ? NAO_TREINADOS[p] : [p];
+    return Object.hasOwn(SONS, p) ? SONS[p] : [p];
   });
 }
 

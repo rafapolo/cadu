@@ -39,5 +39,18 @@
     { "t": "O time venceu por 3x1 no domingo.", "fala": "o time venceu por três a um no domingo" },
     { "t": "Atendemos das 9h às 18h, de segunda a sexta.", "fala": "atendemos das nove horas às dezoito horas de segunda a sexta" },
     { "t": "O caminhão levava 200 caixas de 10 kg.", "fala": "o caminhão levava duzentas caixas de dez quilos" }
+  ],
+  "palavras": [
+    { "t": "Niterói fica perto do Rio de Janeiro." },
+    { "t": "A empresa mudou para Niterói." },
+    { "t": "Isso dói muito." },
+    { "t": "Os lençóis são azuis." },
+    { "t": "O herói usa uma joia." },
+    { "t": "Eles moram em Taipas." },
+    { "t": "A cidade de Guairaçá é pequena." },
+    { "t": "Ele nasceu em Aiquara." },
+    { "t": "O pai deixou a caixa na praia." },
+    { "t": "Ela gosta de rock." },
+    { "t": "A casa fica em Riachuelo." }
   ]
 }

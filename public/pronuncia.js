@@ -16,6 +16,11 @@ const TROCAS = [
   [palavra("colher(?= de (?:chá|sopa|sobremesa|café|pau|servir))"), "colhér"],
   [palavra("colheres"), "colhéres"],
   [palavra("forma(?= de (?:bolo|pudim|gelo|pizza|pão|empada)(?!\\p{L}))"), "fôrma"],
+  [palavra("olho(?= d['’]água)"), "ôlho"], [palavra("riachuelo"), "riachuélo"],
+  [palavra("ipea"), "ipéa"], [palavra("uerj"), "uérji"],
+  [palavra("chloé"), "cloé"], [palavra("margot"), "margô"],
+  // digitado sem acento
+  [palavra("voce(s?)"), "você$1"], [palavra("nao"), "não"],
   // marcas e termos em inglês
   [palavra("iphone(s?)"), "aifône$1"], [palavra("ipad(s?)"), "aipéd$1"], [palavra("ifood"), "aifúdi"],
   [palavra("smartphone(s?)"), "smartfône$1"], [palavra("linkedin"), "linquedín"], [palavra("bluetooth"), "blutúfi"],

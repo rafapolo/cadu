@@ -122,6 +122,17 @@ Para medir o efeito, o `scripts/avaliar_voz.py` faz o cadu falar 36 frases que n
 
 Em 97 frases do próprio dataset, só a troca do fonemizador levou o WER de 6,5% para 3,2%; as gravações do locutor dão 2,7%. O WER mede se a fala é compreensível, não se é natural, e as frases com números foram escolhidas a partir de erros conhecidos.
 
+### Sons que a voz não aprendeu
+
+O dataset da voz não tem nenhuma palavra com "ói", e quase nada dos sons do inglês. O modelo aceita esses símbolos, mas os fala de qualquer jeito: "Isso dói" soava "isso dou". Para achar casos assim, o cadu falou ~3.850 palavras (as mais usadas, estados, municípios, nomes e siglas) e o ASR transcreveu. O `trocarSons`, em `fonemas.js`, troca cada símbolo por sons que a voz conhece:
+
+| | acertos do ASR antes | depois |
+|---|---|---|
+| "ói" (Niterói, dói, lençóis), rock, Harry, trailer | 16 de 54 | **49 de 54** |
+| "ai" em 22 palavras novas (raiva, Cairo, naipe) | 83 de 110 | **100 de 110** |
+
+As frases do grupo "palavras" de `frases_avaliacao.json` guardam esses casos no `avaliar_voz.py`.
+
 ### O que foi testado e não melhora a voz
 
 Em 36 frases fora do treino, 2 vezes cada, com a nota de naturalidade do CAL-MOS (1 a 5; ela não percebe erro de pronúncia, mas percebe ruído):
