@@ -4,13 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import criarEspeak from "../public/vendor/espeak/espeak.mjs";
-import { criarFonemizador, separarFonemas, paraIds } from "../public/fonemas.js";
+import { criarFonemizador, separarFonemas, trocarNaoTreinados, paraIds } from "../public/fonemas.js";
 
 const pub = new URL("../public/", import.meta.url);
 const cfg = JSON.parse(readFileSync(new URL("models/cadu.json", pub), "utf8"));
 const wasm = await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub)));
 const fonemizar = await criarFonemizador(criarEspeak, wasm, cfg);
-const cru = await criarFonemizador(criarEspeak, wasm, cfg, t => t); // sem os acertos de pronuncia.js, como no treino
+const cru = await criarFonemizador(criarEspeak, wasm, cfg, { cru: true }); // como no treino
 
 // Saída do piper-tts 1.9.2 (o espeak-ng do treino) para as mesmas frases.
 for (const [frase, ipa] of [
@@ -34,6 +34,13 @@ test("toda frase chega à voz com um fim que ela conhece do treino", () => {
 test("os acertos de pronúncia só usam fonemas do treino", () => {
   const texto = "A sede da empresa, a meta, duas colheres de sopa, uma forma de bolo, o iPhone, o iPad, o iFood, o smartphone, o LinkedIn, o bluetooth e o Team Brasil.";
   assert.deepEqual([...new Set(fonemizar(texto))].filter(p => !(p in cfg.phoneme_counts)), []);
+});
+
+test("sons que o treino não tem viram o mais próximo que ele tem", () => {
+  const texto = "Niterói. Isso dói. Os lençóis do herói. A joia. Rock, Harry, trailer, Hollywood, South Park, the, first, girl, golf, rouge, flush, Carl.";
+  assert.deepEqual([...new Set(fonemizar(texto))].filter(p => (cfg.phoneme_counts[p] ?? 0) < 25 && !/[?!]/.test(p)), []);
+  assert.match(fonemizar("Niterói").join("|"), /ˈ\|ɔ\|i\|\.$/);
+  assert.deepEqual(trocarNaoTreinados(["t", "ˈ", "ɹ", "a", "ɹ", "i"]), ["t", "ˈ", "ɾ", "a", "x", "i"]);
 });
 
 test("ditongos viram um símbolo só e o til é separado", () => {

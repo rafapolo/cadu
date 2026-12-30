@@ -11,7 +11,7 @@ import { criarFonemizador } from "../public/fonemas.js";
 const soTexto = process.argv[2] === "--texto"; // o dataset é conferido sem os acertos de pronúncia, como no treino
 const pub = new URL("../public/", import.meta.url), dir = process.argv[2] ?? "build/dataset";
 const cfg = JSON.parse(readFileSync(new URL("models/cadu.json", pub), "utf8"));
-const fonemizar = await criarFonemizador(criarEspeak, await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub))), cfg, ...(soTexto ? [] : [t => t]));
+const fonemizar = await criarFonemizador(criarEspeak, await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub))), cfg, { cru: !soTexto });
 
 if (soTexto) { // só mostra como o espeak lê o texto, sem normalizar
   console.log(fonemizar(process.argv.slice(3).join(" ")).join(""));
