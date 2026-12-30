@@ -39,5 +39,6 @@ function isolar(r) {
   h.set("Cross-Origin-Opener-Policy", "same-origin");
   h.set("Cross-Origin-Embedder-Policy", "require-corp");
   h.set("Cross-Origin-Resource-Policy", "same-origin");
-  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+  // 304 e afins não podem ter corpo: o Safari recusa a resposta e o worker não carrega
+  return new Response([204, 205, 304].includes(r.status) ? null : r.body, { status: r.status, statusText: r.statusText, headers: h });
 }
