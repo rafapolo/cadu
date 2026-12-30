@@ -66,11 +66,12 @@ frasesDe("O Dr. J. R. Silva mora nos EUA.", ["O doutor J R Silva mora nos EUA."]
 frasesDe("Vitamina C. Ela ajuda.", ["Vitamina C.", "Ela ajuda."]);
 frasesDe("Pão, leite, etc. Depois saí.", ["Pão, leite, etcétera.", "Depois saí."]);
 frasesDe("Fim.Outra. Oi!Tudo bem?", ["Fim.", "Outra.", "Oi!", "Tudo bem?"]);
-frasesDe("- item um\n- item dois\n\nFim", ["item um", "item dois", "Fim"]);
+frasesDe("- item um\n- item dois\n\nFim", ["item um\n", "item dois\n", "Fim"]);
 frasesDe("— Olá! — disse ela.", ["Olá!", "disse ela."]);
 
 test("frases e quebras de linha", () => {
-  assert.deepEqual(dividirFrases("Oi. Tudo bem?\nSim… e você"), ["Oi.", "Tudo bem?", "Sim…", "e você"]);
+  assert.deepEqual(dividirFrases("Oi. Tudo bem?\nSim… e você"), ["Oi.", "Tudo bem?\n", "Sim…", "e você"]);
+  assert.deepEqual(dividirFrases("Título\n\n- um\n- dois\n"), ["Título\n", "- um\n", "- dois"]);
 });
 
 test("frase longa é quebrada em vírgula", () => {
@@ -79,4 +80,13 @@ test("frase longa é quebrada em vírgula", () => {
   assert.ok(partes.length > 1);
   assert.ok(partes.every(p => p.length <= 100));
   assert.equal(partes.join(" "), longa);
+});
+
+test("frase longa sem vírgula é cortada em conjunção, sem sobrar pedaço curto", () => {
+  const longa = "O relatório que a comissão entregou ontem ao conselho mostra um cenário difícil para as contas do município "
+    + "e aponta que a prefeitura precisa rever os contratos de limpeza urbana porque os valores subiram muito acima da inflação do período";
+  const partes = dividirFrases(longa, 150);
+  assert.ok(partes.length > 1 && partes.every(p => p.length <= 151 && p.length >= 40), JSON.stringify(partes));
+  assert.ok(partes.slice(0, -1).every(p => p.endsWith(",")));
+  assert.equal(partes.join(" ").replaceAll(",", ""), longa);
 });

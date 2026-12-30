@@ -8,7 +8,9 @@ import { criarFonemizador, separarFonemas, paraIds } from "../public/fonemas.js"
 
 const pub = new URL("../public/", import.meta.url);
 const cfg = JSON.parse(readFileSync(new URL("models/cadu.json", pub), "utf8"));
-const fonemizar = await criarFonemizador(criarEspeak, await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub))), cfg);
+const wasm = await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub)));
+const fonemizar = await criarFonemizador(criarEspeak, wasm, cfg);
+const cru = await criarFonemizador(criarEspeak, wasm, cfg, t => t); // sem os acertos de pronuncia.js, como no treino
 
 // Saída do piper-tts 1.9.2 (o espeak-ng do treino) para as mesmas frases.
 for (const [frase, ipa] of [
@@ -16,13 +18,22 @@ for (const [frase, ipa] of [
   ["ela copia e combina", "ˈɛlɐ kˌopˈiʲɐ i kˌõmbˈinɐ"],
   ["muito tempo", "mˈũɪ̃tʊ tˈẽmpʊ"],
   ["IBGE e SUS", "ˌibˌeʒˌeˈɛ i sˈus"],
-]) test(`fonemas: ${frase}`, () => assert.equal(fonemizar(frase).join(""), ipa.normalize("NFD")));
+]) test(`fonemas: ${frase}`, () => assert.equal(cru(frase).join(""), ipa.normalize("NFD")));
 
 test("só usa fonemas que a voz conhece do treino", () => {
   const texto = "Muitas vezes o pessoal da cozinha prepara pães, queijos e linguiça; alguém monitora? Não! Trabalhei vinte e duas horas: "
     + "o exercício excêntrico, a água gelada, o fôlego, a tia, o dia, o show, o carro, a chuva, o guarda e o mouse.";
   const fora = [...new Set(fonemizar(texto))].filter(p => !(p in cfg.phoneme_counts));
   assert.deepEqual(fora, []);
+});
+
+test("toda frase chega à voz com um fim que ela conhece do treino", () => {
+  for (const f of ["Título sem ponto", "Bom…", "Sei lá...", "item\n"]) assert.equal(fonemizar(f).at(-1), ".", f);
+});
+
+test("os acertos de pronúncia só usam fonemas do treino", () => {
+  const texto = "A sede da empresa, a meta, duas colheres de sopa, uma forma de bolo, o iPhone, o iPad, o iFood, o smartphone, o LinkedIn, o bluetooth e o Team Brasil.";
+  assert.deepEqual([...new Set(fonemizar(texto))].filter(p => !(p in cfg.phoneme_counts)), []);
 });
 
 test("ditongos viram um símbolo só e o til é separado", () => {

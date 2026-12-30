@@ -241,25 +241,37 @@ export function normalizar(texto) {
 // na letra seguinte não conta (www.gov.br), a não ser que a próxima palavra comece com maiúscula ("fim.Outra").
 const RE_FIM_FRASE = /(?:[!?…]|\.{2,})+["'”’)\]]*(?:\s+|(?=\p{L}))|\.["'”’)\]]*\s+|(?<=\p{Ll})\.(?=\p{Lu}\p{Ll})/gu;
 
-// Divide em frases; frases muito longas são quebradas em vírgula/ponto e vírgula.
+// Onde uma frase longa pode ser cortada, do melhor para o pior: ponto e vírgula, vírgula, conjunção, espaço.
+const CORTES = [/(?<=[;:])\s+/g, /(?<=,)\s+/g, /\s+(?=(?:e|ou|mas|que|porque|quando|onde|enquanto|para|com|sem|por)\s)/g, /\s+/g];
+
+/** Corta a frase longa perto do meio, e não no limite: assim não sobra um pedaço de duas palavras no fim. */
+function cortar(s, max) {
+  if (s.length <= max) return [s];
+  for (const re of CORTES) {
+    let melhor = null;
+    for (const m of s.matchAll(re)) {
+      const depois = m.index + m[0].length, menor = Math.min(m.index, s.length - depois);
+      if (menor >= s.length * 0.2 && (!melhor || menor > melhor.menor)) melhor = { menor, i: m.index, depois };
+    }
+    if (!melhor) continue;
+    const a = s.slice(0, melhor.i), b = s.slice(melhor.depois);
+    // sem pontuação no corte, a vírgula mantém a entonação de frase que continua
+    return [...cortar(/[,;:]$/.test(a) ? a : a + ",", max), ...cortar(b, max)];
+  }
+  return [s];
+}
+
+/** Divide em frases; as muito longas são cortadas em pontos naturais. A última frase de cada linha,
+ *  menos a do fim do texto, termina em "\n": é o que diz a pausaApos que ali acaba um parágrafo ou item. */
 export function dividirFrases(texto, max = 220) {
-  const frases = [];
+  const linhas = [];
   for (const bloco of texto.split(/\n+/)) {
-    const soltas = [];
+    const soltas = [], frases = [];
     let de = 0;
     for (const m of bloco.matchAll(RE_FIM_FRASE)) { soltas.push(bloco.slice(de, m.index + m[0].length)); de = m.index + m[0].length; }
     soltas.push(bloco.slice(de));
-    for (const f of soltas) {
-      const s = f.trim();
-      if (!/[\p{L}\d]/u.test(s)) continue;
-      if (s.length <= max) { frases.push(s); continue; }
-      let atual = "";
-      for (const parte of s.split(/(?<=[,;:])\s+/)) {
-        if (atual && (atual + " " + parte).length > max) { frases.push(atual); atual = parte; }
-        else atual = atual ? atual + " " + parte : parte;
-      }
-      if (atual) frases.push(atual);
-    }
+    for (const f of soltas) if (/[\p{L}\d]/u.test(f)) frases.push(...cortar(f.trim(), max));
+    if (frases.length) linhas.push(frases);
   }
-  return frases;
+  return linhas.flatMap((l, i) => i < linhas.length - 1 ? [...l.slice(0, -1), l.at(-1) + "\n"] : l);
 }

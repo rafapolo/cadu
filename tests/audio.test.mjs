@@ -9,6 +9,8 @@ test("pausa cresce com a pontuação final", () => {
   assert.ok(virgula < ponto && ponto < pergunta && pergunta < reticencias);
   assert.equal(pausaApos("Sério?  "), pergunta, "ignora espaço no fim");
   assert.equal(pausaApos("!"), pausaApos("Ei!"));
+  assert.ok(pausaApos("Fim.\n") > reticencias, "fim de parágrafo pausa mais");
+  assert.equal(pausaApos("item sem ponto\n"), pausaApos("Fim.\n"));
 });
 
 test("suavizar zera as bordas e preserva o meio", () => {

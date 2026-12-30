@@ -11,7 +11,8 @@ R = Path(__file__).resolve().parent.parent
 b64 = lambda p: base64.b64encode((R / p).read_bytes()).decode()
 seguro = lambda s: s.replace("</script", "<\\/script")
 
-sem_export = lambda p: re.sub(r"^export ", "", (R / p).read_text(), flags=re.M)
+# os módulos entram num script só: saem os "export" e os "import" entre eles
+sem_export = lambda p: re.sub(r"^export |^import .*\n", "", (R / p).read_text(), flags=re.M)
 
 dados = {
     "cfg": json.loads((R / "public/models/cadu.json").read_text()),
@@ -29,6 +30,8 @@ for marca, conteudo in {
     "/*ORT*/": (R / "scripts/vendor/ort.wasm.min.js").read_text(),
     "/*DADOS*/": json.dumps(dados, ensure_ascii=False),
     "/*NORMALIZAR*/": sem_export("public/normalizar.js"),
+    "/*PRONUNCIA*/": sem_export("public/pronuncia.js"),
+    "/*AUDIO*/": sem_export("public/audio.js"),
     "/*FONEMAS*/": sem_export("public/fonemas.js"),
 }.items():
     assert marca in html, marca

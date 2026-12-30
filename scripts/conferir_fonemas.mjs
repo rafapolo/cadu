@@ -1,6 +1,6 @@
 // Confere que o fonemizador do site é o do treino: fonemiza o dataset CC0 da voz e compara a contagem de
 // cada fonema com a que o Piper gravou em cadu.json (phoneme_counts). Tem de dar diferença zero.
-// Com --texto "…" só mostra a IPA de um texto.
+// Com --texto "…" só mostra a IPA de um texto, já com os acertos de public/pronuncia.js.
 //   curl -LO https://github.com/OHF-Voice/voice-datasets/releases/download/v1.0.0/pt_BR-cadu.zip
 //   unzip pt_BR-cadu.zip -d build/dataset && node scripts/conferir_fonemas.mjs build/dataset
 import { readFileSync, readdirSync } from "node:fs";
@@ -8,11 +8,12 @@ import { join } from "node:path";
 import criarEspeak from "../public/vendor/espeak/espeak.mjs";
 import { criarFonemizador } from "../public/fonemas.js";
 
+const soTexto = process.argv[2] === "--texto"; // o dataset é conferido sem os acertos de pronúncia, como no treino
 const pub = new URL("../public/", import.meta.url), dir = process.argv[2] ?? "build/dataset";
 const cfg = JSON.parse(readFileSync(new URL("models/cadu.json", pub), "utf8"));
-const fonemizar = await criarFonemizador(criarEspeak, await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub))), cfg);
+const fonemizar = await criarFonemizador(criarEspeak, await WebAssembly.compile(readFileSync(new URL("vendor/espeak/espeak.wasm", pub))), cfg, ...(soTexto ? [] : [t => t]));
 
-if (process.argv[2] === "--texto") { // só mostra como o espeak lê o texto, sem normalizar
+if (soTexto) { // só mostra como o espeak lê o texto, sem normalizar
   console.log(fonemizar(process.argv.slice(3).join(" ")).join(""));
   process.exit(0);
 }
